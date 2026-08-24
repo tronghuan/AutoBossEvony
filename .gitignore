@@ -1,0 +1,25 @@
+# Endpoints / ảnh
+*.png
+*.jpg
+*.jpeg
+
+# Ảnh chụp tạm, database, log
+*.dat
+*.log
+thumbs.db
+ehthumbs.db
+
+# Môi trường Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# ⚠️ QUAN TRỌNG: Không bao giờ commit file .env
+.env
+
+# IDE
+.vscode/
+.idea/

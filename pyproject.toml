@@ -1,0 +1,23 @@
+[project]
+name = "evony-auto-bot"
+version = "0.1.0"
+description = "Auto Bot Săn Boss cho game Evony: The King's Return"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "opencv-python>=4.8.0",
+    "numpy>=1.24.0",
+    "pytesseract>=0.3.10",
+    "pyautogui>=0.9.54",
+    "pygetwindow>=0.0.9",
+    "pywin32>=306; platform_system == 'Windows'",
+    "psutil>=5.9.0",
+    "Pillow>=10.0.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+]
+
+[tool.uv]
+# Cấu hình cho uv package manager
+# uv sync / uv pip install -e .
+
