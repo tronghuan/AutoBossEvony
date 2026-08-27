@@ -14,6 +14,7 @@ import config
 import image_processor as img_proc
 import coord_loader
 import window_locator
+import march_time_reader
 
 # ============================
 # LOGGING SETUP
@@ -41,6 +42,8 @@ class EvonyAutoBot:
         self.coordinates_list = coord_loader.load_coordinates()
         self.current_index = 0
         self.running = True
+        # Thời gian hành quân 1 chiều (giây) - đọc từ nút "Hành quân" ở bước 11
+        self.march_time_oneway = None
 
         # --- Xác định cửa sổ game (theo PID hoặc fullscreen) ---
         # Kiểm tra xem module window có sẵn trên hệ thống không
@@ -295,37 +298,42 @@ class EvonyAutoBot:
         Sau khi bấm "Tiến hành", camera bay thẳng tới tọa độ đã nhập, boss nằm
         quanh vùng trung tâm bản đồ (CENTER_REGION).
 
-        Chiến lược 2 lớp:
-          1. Ưu tiên tìm boss bằng template Step6 (BOSS_TEMPLATE) để có vị trí
-             chính xác tuyệt đối (chỉ cần cắt 1 phần TĨNH của boss như tên,
-             level, đế chân theo hướng dẫn trong docs).
-          2. Nếu không khớp template (boss có animation / template chưa chụp
-             chuẩn), dùng vị trí trung tâm mặc định (CENTER_REGION + BOSS_OFFSET).
+        Quét qua DANH SÁCH template boss (config.BOSS_TEMPLATES): nếu BẤT KỲ
+        1 ảnh nào trong danh sách khớp -> coi là có boss -> tấn công.
+        Mục đích: săn được nhiều loại yêu quái cùng lúc (mỗi loại 1 ảnh).
 
-        Bước này luôn trả True để không bỏ sót boss chỉ vì template chưa khớp;
-        nếu boss đã bị giết, bước 7 sẽ click không mở được menu và tự bỏ qua.
+        Returns:
+            True  -> tìm thấy boss (đã lưu vị trí vào self.last_boss_pos).
+            False -> KHÔNG ảnh nào khớp (không có boss) -> bỏ qua tọa độ này,
+                     chuyển luôn sang tọa độ boss tiếp theo.
         """
-        logger.info("Đang xác định vị trí boss...")
+        logger.info("Đang xác định vị trí boss (quét nhiều template)...")
         region = self._client_region()
 
-        # Lớp 1: tìm boss bằng template (độ chính xác cao nhất)
-        pos = self._find_with_retry(
-            config.BOSS_TEMPLATE, region,
-            "quái vật/boss (Step6)",
-            attempts=2, delay=0.8,
-            confidence=config.BOSS_CONFIDENCE,
-        )
-        if pos:
-            self.last_boss_pos = pos
-            logger.info(f"Tìm thấy boss tại {pos} bằng template (Step6).")
-            return True
+        # Lấy danh sách template boss. Fallback về BOSS_TEMPLATE nếu không có
+        # biến BOSS_TEMPLATES trong config (tương thích ngược).
+        templates = getattr(config, "BOSS_TEMPLATES", None) or [config.BOSS_TEMPLATE]
+        confidence = getattr(config, "BOSS_TEMPLATES_CONFIDENCE", None)
+        if confidence is None:
+            confidence = config.BOSS_CONFIDENCE
 
-        # Lớp 2: fallback về vị trí trung tâm mặc định
-        logger.warning("Không khớp template boss (Step6) -> "
-                       "dùng vị trí trung tâm mặc định (CENTER_REGION).")
-        self.last_boss_pos = self._default_boss_pos()
-        logger.info(f"Vị trí boss mặc định (trung tâm): {self.last_boss_pos}")
-        return True
+        for i, tpl in enumerate(templates, start=1):
+            pos = self._find_with_retry(
+                tpl, region,
+                f"quái vật/boss template {i}/{len(templates)} (Step6)",
+                attempts=2, delay=0.8,
+                confidence=confidence,
+            )
+            if pos:
+                self.last_boss_pos = pos
+                logger.info(f"Tìm thấy boss tại {pos} (template thứ {i}: {tpl}).")
+                return True
+
+        # Không ảnh boss nào khớp -> trả False để bỏ qua tọa độ này,
+        # chuyển sang tọa độ boss tiếp theo ngay lập tức.
+        logger.error("Không tìm thấy boss (không ảnh Step6 nào khớp). "
+                     "Bỏ qua tọa độ này (sẽ chuyển tọa độ tiếp theo).")
+        return False
 
     def _default_boss_pos(self):
         """
@@ -371,8 +379,8 @@ class EvonyAutoBot:
         for i in range(4):
             logger.info(f"  Click vào boss lần {i+1}/4 tại {boss_pos}")
             self._click_at(boss_pos[0], boss_pos[1], "con boss")
-            # Chờ 5 giây giữa các lần click để game xử lý & menu hiện ra
-            time.sleep(5)
+            # Chờ 1 giây giữa các lần click để game xử lý & menu hiện ra
+            time.sleep(1)
             action = self._find_with_retry(
                 config.BOSS_ACTION_MENU, button_region,
                 "nút Tấn công trong menu boss (Step7)",
@@ -449,6 +457,12 @@ class EvonyAutoBot:
         """
         Bước 11: bấm nút "Hành quân" để xuất quân cuối cùng.
         Dùng template Step11.
+
+        Trước khi click nút, ĐỌC thời gian hành quân 1 chiều (T) từ nút
+        "Hành quân" bằng RapidOCR (tìm icon đồng hồ -> đọc số bên phải).
+        Lưu vào self.march_time_oneway để dùng trong bước chờ quân về.
+        Nếu đọc thất bại, vẫn click để không làm gián đoạn; bot sẽ tự
+        xử lý sau (nếu không có T, dùng cơ chế chờ Step14 thuần như cũ).
         """
         logger.info("Bấm nút Hành quân để xuất quân...")
         region = self._client_region()
@@ -457,6 +471,24 @@ class EvonyAutoBot:
         if not march:
             logger.error("Không tìm thấy nút Hành quân (Step11).")
             return False
+
+        # ---- Đọc thời gian hành quân 1 chiều (T) từ nút Hành quân ----
+        try:
+            # Đảm bảo game active để chụp đúng màn hình
+            self._ensure_game_active()
+            t = march_time_reader.read_march_time(self.game_window)
+            if t:
+                self.march_time_oneway = t
+                logger.info(f"Đã đọc thời gian hành quân 1 chiều: {t}s "
+                            f"(sẽ chờ {2*t + getattr(config, 'MARCH_WAIT_BUFFER', 5)}s "
+                            f"cả đi + về + buffer).")
+            else:
+                logger.warning("Không đọc được thời gian từ nút Hành quân. "
+                               "Sẽ dùng cơ chế chờ Step14 thuần như cũ.")
+        except Exception as e:
+            logger.warning(f"Lỗi khi đọc thời gian hành quân: {e}")
+
+        # ---- Click nút Hành quân để xuất quân ----
         self._click_at(march[0], march[1], "nút Hành quân (Step11)")
         time.sleep(config.UI_CLICK_DELAY)
         logger.info("Đã xuất quân thành công.")
@@ -465,31 +497,53 @@ class EvonyAutoBot:
     # -- BƯỚC 12: Bấm nút xác nhận cuối (popup sau khi xuất quân) --
     def confirm_after_march(self) -> bool:
         """
-        Bước 12: sau khi bấm Hành quân (Step11), game hiện popup xác nhận cuối.
-        Tìm và bấm nút xác nhận (Step12.png) để hoàn tất đợt xuất quân.
+        Bước 12 (TÙY CHỌN): sau khi bấm Hành quân (Step11), ĐÔI KHI game hiện
+        popup xác nhận cuối (khi quái TO quá khả năng quân). Quái nhỏ/trong
+        khả năng thì KHÔNG hiện popup này -> tấn công luôn.
+
+        Do đó bước này KHÔNG bắt buộc:
+          - Nếu TÌM THẤY nút xác nhận (Step12) -> bấm để hoàn tất.
+          - Nếu KHÔNG tìm thấy Step12 -> coi như quái nhỏ, đã tấn công luôn
+            thành công -> vẫn trả về True (không fail).
+
+        Returns:
+            Luôn True (vì dù có hay không có Step12 thì quá trình xuất quân
+            đều xem là hoàn tất / đang tấn công).
         """
-        logger.info("Bấm nút xác nhận cuối sau khi xuất quân (Step12)...")
+        logger.info("Tìm nút xác nhận cuối sau khi xuất quân (Step12) - "
+                    "chỉ hiện khi quái to quá khả năng, không bắt buộc...")
         region = self._client_region()
-        confirm = self._find_with_retry(config.MARCH_CONFIRM, region,
-                                        "nút xác nhận cuối (Step12)",
-                                        attempts=5, delay=0.8)
+
+        # Tìm Step12 với SỐ LẦN THỬ ÍT để không chờ lâu khi không hiện.
+        confirm = self._find_with_retry(
+            config.MARCH_CONFIRM, region,
+            "nút xác nhận cuối (Step12)",
+            attempts=3, delay=0.8)
+
         if not confirm:
-            logger.error("Không tìm thấy nút xác nhận cuối (Step12).")
-            return False
+            # Không hiện popup xác nhận cuối -> quái nhỏ, "Hành quân" đã
+            # tự tấn công luôn. Không phải lỗi -> vẫn xem là thành công.
+            logger.info("Không thấy Step12 (quái nhỏ/trong khả năng) "
+                        "-> tấn công đã được thực hiện luôn. Tiếp tục.")
+            return True
+
         self._click_at(confirm[0], confirm[1], "nút xác nhận cuối (Step12)")
         time.sleep(config.UI_CLICK_DELAY)
-        logger.info("Đã nhấn xác nhận cuối; hoàn tất săn boss.")
+        logger.info("Đã nhấn xác nhận cuối (Step12); hoàn tất xuất quân.")
         return True
 
-    # -- BƯỚC 13: Click nút/ảnh Step13 sau khi xong bước 12 --
+    # -- BƯỚC 13: Click nút/ảnh Step13 TRƯỚC KHI đổi sang boss mới --
     def click_after_confirm(self) -> bool:
         """
-        Bước 13: sau khi xong bước 12 (nhấn xác nhận cuối), chờ
+        Bước 13: sau khi quân đã về (chờ hành quân xong), chờ
         config.AFTER_CONFIRM_DELAY (giây) cho UI ổn định, rồi TÌM và
-        CLICK vào ảnh Step13.png (config.AFTER_CONFIRM_BUTTON).
+        CLICK vào ảnh Step13.png (config.AFTER_CONFIRM_BUTTON) để đóng màn
+        hình kết quả / trở về bản đồ chính. Được gọi trước khi chuyển sang
+        tọa độ boss mới.
         """
-        logger.info(f"Chờ {config.AFTER_CONFIRM_DELAY}s sau bước 12 rồi "
-                    f"tìm & nhấn {config.AFTER_CONFIRM_BUTTON}...")
+        logger.info(f"Chờ {config.AFTER_CONFIRM_DELAY}s rồi "
+                    f"tìm & nhấn {config.AFTER_CONFIRM_BUTTON} (trước khi "
+                    f"đổi sang boss mới)...")
         time.sleep(config.AFTER_CONFIRM_DELAY)
 
         region = self._client_region()
@@ -512,7 +566,10 @@ class EvonyAutoBot:
     # ----------------------------------------------------------
     def hunt_boss(self, x: int, y: int) -> bool:
         """
-        Chạy toàn bộ luồng săn boss cho 1 tọa độ (x, y) theo 11 bước.
+        Chạy toàn bộ luồng săn boss cho 1 tọa độ (x, y) theo 12 bước
+        (nhập tọa độ -> tìm/đánh boss -> xuất quân). Việc nhấn ảnh Step13
+        để trở về bản đồ chính được thực hiện ở vòng lặp chính (run())
+        trước khi đổi sang tọa độ boss mới.
         Trả về True nếu xuất quân thành công.
         """
         # Bước 1-2: mở & chờ popup nhập tọa độ
@@ -546,13 +603,10 @@ class EvonyAutoBot:
         # Bước 12: nhấn nút xác nhận cuối sau khi xuất quân
         if not self.confirm_after_march():
             return False
-        # Bước 13: chờ 3s rồi tìm & nhấn ảnh Step13
-        if not self.click_after_confirm():
-            return False
         return True
 
     # ----------------------------------------------------------
-    # 4+5. CHỜ QUÂN VỀ BẰNG CÁCH CHECK ẢNH ĐƯỜNG HÀNH QUÂN
+    # CHỜ BẢN ĐỒ SẠCH TRƯỚC KHI TẤN CÔNG (CHECK ẢNH STEP14)
     # ----------------------------------------------------------
     def _march_line_still_visible(self) -> bool:
         """
@@ -561,8 +615,8 @@ class EvonyAutoBot:
         hay không.
 
         Returns:
-            True  -> thanh trạng thái vẫn còn (quân đang hành quân / chưa về).
-            False -> không còn thanh trạng thái (quân đã về) Hoặc template lỗi.
+            True  -> thanh trạng thái vẫn còn (đang có quân hành quân trên bản đồ).
+            False -> không còn thanh trạng thái (bản đồ đã sạch) Hoặc template lỗi.
         """
         region = self._client_region()
         pos = img_proc.find_image_on_screen(
@@ -572,57 +626,100 @@ class EvonyAutoBot:
         )
         return pos is not None
 
-    def wait_until_march_done(self) -> bool:
+    def wait_until_map_clear(self) -> bool:
         """
-        Chờ quân hành quân & đánh boss xong (quân về) bằng cách QUAN SÁT ẢNH
-        thay cho OCR (tránh lỗi Tesseract).
+        TRƯỚC KHI tấn công boss mới, chờ cho bản đồ hết đường hành quân
+        (Step14) bằng cách QUAN SÁT ẢNH thay cho OCR (tránh lỗi Tesseract).
+
+        Nếu vẫn còn ảnh Step14 khớp -> nghĩa là còn quân đang hành quân
+        (của lượt trước / nguồn khác) -> KHÔNG tấn công, kiểm tra lại sau
+        mỗi config.MARCH_CHECK_INTERVAL (mặc định 60s) cho tới khi ảnh biến mất.
 
         Logic:
-          - Mỗi config.MARCH_CHECK_INTERVAL giây (mặc định 60s) chụp màn hình
-            và check xem ảnh "thanh trạng thái hành quân" (Step14.png) còn khớp.
-          - CÒN khớp  -> quân vẫn đang hành quân -> chờ tiếp.
-          - KHÔNG khớp -> thanh trạng thái đã mất -> quân đã về -> return True.
-          - Nếu quá config.MARCH_MAX_WAIT giây mà Step14 vẫn không bao giờ
-            khớp (do ảnh mẫu sai), sẽ tự thoát để tránh kẹt vô hạn.
+          - Kiểm tra ngay Step14: KHÔNG còn khớp -> bản đồ đã sạch -> return True.
+          - CÒN khớp -> log & chờ interval (60s) rồi kiểm tra lại.
+          - Nếu quá config.MARCH_MAX_WAIT (600s) mà Step14 vẫn khớp -> thoát
+            để tránh kẹt vô hạn.
 
         Returns:
-            True nếu đã chờ xong (quân về / hoặc hết thời gian tối đa).
-            False nếu bot bị dừng (Ctrl+C / failsafe).
+            True  -> bản đồ sạch (sẵn sàng tấn công) / hoặc hết thời gian tối đa.
+            False -> bot bị dừng (Ctrl+C / failsafe).
         """
-        logger.info("Chờ quân đánh boss & trở về...")
-        logger.info(f"(Mỗi {config.MARCH_CHECK_INTERVAL}s kiểm tra "
-                    f"đường hành quân ({config.MARCH_LINE_TEMPLATE}); tối đa "
-                    f"{config.MARCH_MAX_WAIT}s)")
+        logger.info(
+            f"Kiểm tra bản đồ trước khi tấn công: còn đường hành quân "
+            f"({config.MARCH_LINE_TEMPLATE}) hay không...")
+        logger.info(f"(Mỗi {config.MARCH_CHECK_INTERVAL}s kiểm tra lại; "
+                    f"tối đa {config.MARCH_MAX_WAIT}s)")
 
-        # Delay tối thiểu ban đầu để trận đánh kịp diễn ra trước khi vòng lặp check
-        time.sleep(config.BATTLE_DURATION)
-
-        elapsed = config.BATTLE_DURATION
+        elapsed = 0
         interval = config.MARCH_CHECK_INTERVAL
 
         try:
             while self.running and elapsed < config.MARCH_MAX_WAIT:
                 if not self._march_line_still_visible():
-                    logger.info(
-                        f"Không còn đường hành quân sau {elapsed}s "
-                        f"-> quân đã về.")
+                    logger.info("Không còn đường hành quân (Step14) "
+                                "-> bản đồ sạch, sẵn sàng tấn công.")
                     return True
 
                 logger.info(
-                    f"Vẫn thấy đường hành quân (đã chờ {elapsed}s). "
-                    f"Chờ thêm {interval}s rồi kiểm tra lại...")
+                    f"Vẫn thấy đường hành quân (Step14) sau {elapsed}s "
+                    f"-> chưa tấn công, chờ {interval}s rồi kiểm tra lại...")
                 time.sleep(interval)
                 elapsed += interval
         except KeyboardInterrupt:
-            logger.warning("Bị gián đoạn khi đang chờ quân về. Sẽ dừng bot.")
+            logger.warning("Bị gián đoạn khi đang chờ bản đồ sạch. Sẽ dừng bot.")
             self.running = False
             return False
 
         if elapsed >= config.MARCH_MAX_WAIT:
             logger.warning(
                 f"Đã đợi hết thời gian tối đa ({config.MARCH_MAX_WAIT}s) mà "
-                f"không nhận biết được trạng thái. Tự thoát để tiếp tục.")
+                f"vẫn còn đường hành quân. Tự thoát để tiếp tục (sẽ tấn công "
+                f"bất kể còn đường hành quân).")
         return True
+
+    # ----------------------------------------------------------
+    # CHỜ QUÂN VỀ SAU KHI XUẤT QUÂN (đọc thời gian + check Step14)
+    # ----------------------------------------------------------
+    def wait_after_march(self) -> bool:
+        """
+        Sau khi xuất quân (bước 12 hoàn thành), thực hiện CHỜ QUÂN VỀ theo
+        logic mới:
+
+          1. Nếu đã đọc được thời gian hành quân 1 chiều T (từ nút Hành quân
+             ở bước 11) -> CHỜ ĐẾN HẾT 2 chiều đi + về: `2*T + MARCH_WAIT_BUFFER`.
+          2. Nếu không có T -> bỏ qua phần chờ ước lượng.
+          3. Sau khi chờ (nếu có) -> GỌI `wait_until_map_clear()` (check ảnh
+             Step14 với interval MARCH_CHECK_INTERVAL=5s) để xác nhận bản đồ
+             đã sạch, quân đã về, sẵn sàng xử lý tọa độ tiếp theo.
+
+        Returns:
+            True nếu xử lý chờ quân về hoàn tất (bản đồ sạch); 
+            False nếu bot bị dừng giữa chừng.
+        """
+        # --- Bước 1: chờ hết ước lượng thời gian 2 chiều (nếu có T) ---
+        T = self.march_time_oneway
+        if T:
+            wait_total = 2 * T + getattr(config, "MARCH_WAIT_BUFFER", 5)
+            logger.info(
+                f"Chờ quân về sau khi xuất quân: 2 chiều = {2*T}s + buffer "
+                f"{getattr(config, 'MARCH_WAIT_BUFFER', 5)}s = {wait_total}s.")
+            deadline = time.time() + wait_total
+            try:
+                while self.running and time.time() < deadline:
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                logger.warning("Bị gián đoạn khi chờ quân về (ước lượng).")
+                self.running = False
+                return False
+            # Reset T để không dùng lại cho tọa độ kế tiếp (mỗi boss khác)
+            self.march_time_oneway = None
+        else:
+            logger.info("Không có thời gian ước lượng (T) -> bỏ qua chờ "
+                        "ước lượng, chuyển sang check Step14.")
+
+        # --- Bước 2: check Step14 xác nhận bản đồ sạch (interval 5s) ---
+        return self.wait_until_map_clear()
 
     # ----------------------------------------------------------
     # VÒNG LẶP CHÍNH (MAIN LOOP)
@@ -645,17 +742,35 @@ class EvonyAutoBot:
 
             logger.info(f"\n--- [{index}/{total_coords}] Xử lý tọa độ ({x}, {y}) ---")
 
-            # Chạy luồng săn boss 11 bước
-            if not self.hunt_boss(x, y):
-                logger.warning(f"Không thể săn boss tại ({x}, {y}). "
-                               f"Chuyển tọa độ tiếp theo.")
-                continue
-
-            # Chờ quân đánh boss & trở về (kiểm tra ảnh đường hành quân,
-            # thay cho OCR để tránh lỗi Tesseract)
-            if not self.wait_until_march_done():
-                logger.warning(f"Bị dừng khi chờ quân cho tọa độ ({x}, {y}).")
+            # (Giữ nguyên) TRƯỚC KHI tấn công boss này: chắc chắn bản đồ không còn
+            # đường hành quân từ các lượt trước. Nếu còn Step14 -> chưa tấn công,
+            # kiểm tra lại mỗi MARCH_CHECK_INTERVAL (5s) cho tới khi ảnh biến mất.
+            if not self.wait_until_map_clear():
+                logger.warning(f"Bị dừng khi chờ bản đồ sạch cho tọa độ ({x}, {y}).")
                 break
+
+            # Chạy luồng săn boss (nhập tọa độ -> tìm/đánh boss -> xuất quân)
+            boss_ok = self.hunt_boss(x, y)
+
+            # Nếu xuất quân thành công -> SAU khi hoàn tất bước 12, chờ quân về
+            # theo logic mới: đọc thời gian 1 chiều T (từ nút Hành quân), chờ hết
+            # 2 chiều đi+về rồi check Step14 để xác nhận bản đồ sạch.
+            if boss_ok:
+                if not self.wait_after_march():
+                    logger.warning(f"Bị dừng khi chờ quân về ở tọa độ ({x}, {y}).")
+                    break
+            else:
+                logger.warning(f"Không thể săn boss tại ({x}, {y}) - "
+                               f"sẽ cố trở về bản đồ chính (nhấn Step13) "
+                               f"trước khi chuyển tọa độ tiếp theo.")
+
+            # Bước 13: TRƯỚC KHI đổi sang tọa độ boss mới, tìm & nhấn ảnh
+            # Step13 để đóng màn hình kết quả / trở về bản đồ chính.
+            # Luôn cố thực hiện bất kể săn boss thành công hay thất bại,
+            # tránh kẹt lại ở màn hình cũ gây lỗi cho các tọa độ sau.
+            if not self.click_after_confirm():
+                logger.warning(f"Không nhấn được ảnh Step13 tại ({x}, {y}). "
+                               f"Vẫn tiếp tục sang tọa độ tiếp theo.")
 
             logger.info(f"Hoàn thành tọa độ ({x}, {y}).")
 
@@ -668,6 +783,11 @@ class EvonyAutoBot:
 # ĐIỂM VÀO CHƯƠNG TRÌNH
 # ============================
 def main():
+    # Chờ 2 giây sau khi khởi động để người dùng có thời gian chuyển
+    # sang cửa sổ game / để game kịp nhận focus trước khi bot hoạt động.
+    logger.info("Khởi động bot... chờ 2 giây trước khi bắt đầu.")
+    time.sleep(2)
+
     bot = EvonyAutoBot()
     try:
         bot.run()

@@ -43,7 +43,23 @@ COORD_FIELD_Y = os.path.join(TEMPLATES_DIR, "Step4.png")
 SEARCH_CONFIRM = os.path.join(TEMPLATES_DIR, "Step5.png")
 
 # BƯỚC 6: Hình quái vật cần kiểm tra (xác nhận boss tồn tại)
-BOSS_TEMPLATE = os.path.join(TEMPLATES_DIR, "Step6.png")
+BOSS_TEMPLATE = os.path.join(TEMPLATES_DIR, "JuniorCerberus.png")
+
+# BƯỚC 6 (nhiều loại boss): Danh sách ảnh CÁC LOẠI yêu quái/boss cần nhận diện.
+# Bot sẽ TẤN CÔNG nếu BẤT KỲ 1 trong các ảnh dưới đây KHỚP trên màn hình.
+# Mục đích: săn nhiều loại yêu quái cùng lúc (mỗi loại 1 ảnh template).
+# 📌 THAY ĐỔI TẠI ĐÂY: Thêm/đổi đường dẫn ảnh của từng loại boss.
+# Ví dụ thêm:
+#   os.path.join(TEMPLATES_DIR, "boss_cerberus.png"),
+#   os.path.join(TEMPLATES_DIR, "boss_dragon.png"),
+# Đường dẫn đầu tiên GHI ĐÈ lên BOSS_TEMPLATE ở trên nếu trùng.
+BOSS_TEMPLATES = [
+    os.path.join(TEMPLATES_DIR, "JuniorCerberus.png"),
+    os.path.join(TEMPLATES_DIR, "JuniorKnightBayard.png"),
+]
+# Ngưỡng tin cậy riêng cho việc tìm boss (như BOSS_CONFIDENCE). Giữ None để
+# dùng chung BOSS_CONFIDENCE bên dưới cho mọi ảnh trong BOSS_TEMPLATES.
+BOSS_TEMPLATES_CONFIDENCE = None
 
 # BƯỚC 7: Menu hành động quanh boss (click boss -> menu radial -> nút Tấn công)
 BOSS_ACTION_MENU = os.path.join(TEMPLATES_DIR, "Step7.png")
@@ -71,6 +87,14 @@ AFTER_CONFIRM_BUTTON = os.path.join(TEMPLATES_DIR, "Step13.png")
 # Thời gian chờ (giây) sau bước 12 trước khi tìm & click ảnh Step13
 AFTER_CONFIRM_DELAY = 3
 
+# =======================================================
+# ICON ĐỒNG HỒ (đọc thời gian hành quân bằng RapidOCR)
+# =======================================================
+# Template icon đồng hồ nhỏ (27x21) nằm ngay bên trái con số thời gian trên
+# nút "Hành quân". Dùng để template-matching tìm vị trí nút, rồi đọc con số
+# thời gian bên phải bằng RapidOCR (offline, onnxruntime).
+CLOCK_ICON_TEMPLATE = os.path.join(TEMPLATES_DIR, "hq4.png")
+
 # BƯỚC 14: Ảnh "thanh trạng thái hành quân" - dùng để CHỜ QUÂN VỀ thay cho OCR.
 # Logic: trong khi quân đang hành quân/đánh boss, màn hình còn hiện thanh trạng
 # thái hành quân. Bot mỗi MARCH_CHECK_INTERVAL giây chụp màn hình và check xem
@@ -78,13 +102,15 @@ AFTER_CONFIRM_DELAY = 3
 #   - CÒN khớp  -> quân vẫn đang hành quân -> chờ tiếp.
 #   - KHÔNG khớp -> thanh đã mất -> quân đã về -> chuyển boss mới.
 MARCH_LINE_TEMPLATE = os.path.join(TEMPLATES_DIR, "Step14.png")
-# Tần suất check lại (giây) khi chờ quân về (mặc định 60 giây như yêu cầu)
-MARCH_CHECK_INTERVAL = 60
+# Tần suất check lại (giây) khi chờ quân về - đổi 60s -> 5s cho phản hồi nhanh.
+MARCH_CHECK_INTERVAL = 5
+# Buffer cộng thêm khi chờ đủ 2 chiều đi + về (giây), cho chắc chắn
+MARCH_WAIT_BUFFER = 5
 # Ngưỡng độ tin cậy khi check ảnh đường hành quân (template matching)
 MARCH_LINE_CONFIDENCE = 0.75
 # Thời gian chờ TỐI ĐA (giây) cho tới khi coi quân đã về, phòng hờ template
-# Step13 không bao giờ khớp (tránh kẹt vô hạn). Mặc định 10 phút.
-MARCH_MAX_WAIT = 600
+# Step13 không bao giờ khớp (tránh kẹt vô hạn). Mặc định 15 phút.
+MARCH_MAX_WAIT = 900
 
 
 # =======================================================
@@ -206,7 +232,7 @@ ENABLE_FAILSAFE = True
 #   1. Mở Task Manager (Ctrl+Shift+Esc) -> tab "Details"/"Chi tiết"
 #   2. Tìm tiến trình game (vd "Evony", "Game.exe", ...)
 #   3. Đọc cột "PID"
-GAME_PID = 19340
+GAME_PID = 39860
 
 
 # =======================================================

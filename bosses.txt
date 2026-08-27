@@ -1,41 +1,41 @@
 Bosses
-Lv1 Junior Cerberus (xy: 529 550) 199km
-Lv1 Junior Cerberus (xy: 487 607) 206km
-Lv1 Junior Cerberus (xy: 468 640) 215km
-Lv1 Junior Cerberus (xy: 542 511) 218km
-Lv1 Junior Cerberus (xy: 895 631) 220km
-Lv1 Junior Cerberus (xy: 818 503) 224km
-Lv1 Junior Cerberus (xy: 568 486) 224km
-Lv1 Junior Cerberus (xy: 624 457) 229km
-Lv1 Junior Cerberus (xy: 665 446) 234km
-Lv1 Junior Cerberus (xy: 515 877) 256km
-Lv1 Junior Cerberus (xy: 839 478) 257km
-Lv1 Junior Cerberus (xy: 878 487) 276km
-Lv1 Junior Cerberus (xy: 877 452) 301km
-Lv1 Junior Cerberus (xy: 985 650) 306km
-Lv1 Junior Cerberus (xy: 653 365) 316km
-Lv1 Junior Cerberus (xy: 395 829) 321km
-Lv1 Junior Cerberus (xy: 689 353) 327km
-Lv1 Junior Cerberus (xy: 991 785) 328km
-Lv1 Junior Cerberus (xy: 418 895) 338km
-Lv1 Junior Cerberus (xy: 930 448) 341km
-Lv1 Junior Cerberus (xy: 338 731) 345km
-Lv1 Junior Cerberus (xy: 925 434) 347km
-Lv1 Junior Cerberus (xy: 633 328) 355km
-Lv1 Junior Cerberus (xy: 431 935) 356km
-Lv1 Junior Cerberus (xy: 695 311) 369km
-Lv1 Junior Cerberus (xy: 781 325) 369km
-Lv1 Junior Cerberus (xy: 838 335) 379km
-Lv1 Junior Cerberus (xy: 314 805) 386km
-Lv1 Junior Cerberus (xy: 624 295) 389km
-Lv1 Junior Cerberus (xy: 741 288) 396km
-Lv1 Junior Cerberus (xy: 281 741) 403km
-Lv1 Junior Cerberus (xy: 653 269) 411km
-Lv1 Junior Cerberus (xy: 270 624) 413km
-Lv1 Junior Cerberus (xy: 380 972) 418km
-Lv1 Junior Cerberus (xy: 402 360) 423km
-Lv1 Junior Cerberus (xy: 258 748) 427km
-Lv1 Junior Cerberus (xy: 246 692) 434km
-Lv1 Junior Cerberus (xy: 250 775) 440km
-Lv1 Junior Cerberus (xy: 345 379) 450km
-Lv1 Junior Cerberus (xy: 317 408) 453km
+Lv1 Junior Cerberus (xy: 449 704) 71km
+Lv1 Junior Knight Bayard (xy: 374 769) 71km
+Lv1 Junior Cerberus (xy: 467 691) 86km
+Lv1 Junior Knight Bayard (xy: 464 860) 87km
+Lv1 Junior Knight Bayard (xy: 485 857) 91km
+Lv1 Junior Knight Bayard (xy: 442 683) 92km
+Lv1 Junior Cerberus (xy: 358 739) 94km
+Lv1 Junior Knight Bayard (xy: 344 863) 133km
+Lv1 Junior Cerberus (xy: 538 875) 136km
+Lv1 Junior Cerberus (xy: 308 746) 140km
+Lv1 Junior Knight Bayard (xy: 325 699) 142km
+Lv1 Junior Cerberus (xy: 305 814) 145km
+Lv1 Junior Knight Bayard (xy: 298 767) 147km
+Lv1 Junior Cerberus (xy: 400 628) 153km
+Lv1 Junior Cerberus (xy: 526 905) 153km
+Lv1 Junior Knight Bayard (xy: 512 917) 157km
+Lv1 Junior Cerberus (xy: 409 617) 162km
+Lv1 Junior Cerberus (xy: 285 803) 162km
+Lv1 Junior Cerberus (xy: 505 616) 169km
+Lv1 Junior Knight Bayard (xy: 275 787) 170km
+Lv1 Junior Cerberus (xy: 571 659) 171km
+Lv1 Junior Knight Bayard (xy: 281 718) 173km
+Lv1 Junior Cerberus (xy: 275 730) 175km
+Lv1 Junior Cerberus (xy: 325 917) 185km
+Lv1 Junior Cerberus (xy: 550 929) 186km
+Lv1 Junior Knight Bayard (xy: 441 583) 192km
+Lv1 Junior Knight Bayard (xy: 255 745) 192km
+Lv1 Junior Cerberus (xy: 406 977) 205km
+Lv1 Junior Cerberus (xy: 487 979) 208km
+Lv1 Junior Cerberus (xy: 441 566) 209km
+Lv1 Junior Cerberus (xy: 637 878) 217km
+Lv1 Junior Knight Bayard (xy: 311 946) 217km
+Lv1 Junior Knight Bayard (xy: 226 791) 219km
+Lv1 Junior Cerberus (xy: 659 837) 222km
+Lv1 Junior Cerberus (xy: 465 999) 224km
+Lv1 Junior Knight Bayard (xy: 347 571) 226km
+Lv1 Junior Cerberus (xy: 359 559) 232km
+Lv1 Junior Knight Bayard (xy: 663 865) 235km
+Lv1 Junior Cerberus (xy: 277 603) 240km
+Lv1 Junior Knight Bayard (xy: 280 598) 241km
