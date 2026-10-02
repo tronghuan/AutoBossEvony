@@ -15,8 +15,9 @@ ICONS_DIR = ITEMS_DIR / "icons"
 PRICES_DIR = ITEMS_DIR / "prices"
 
 # Template matching confidence threshold (0-1, higher = stricter)
-ICON_MATCH_THRESHOLD = 0.65
-PRICE_MATCH_THRESHOLD = 0.60
+# Lowered for initial testing - may need tuning based on template quality
+ICON_MATCH_THRESHOLD = 0.10  # Match best icon if score > 0.10
+PRICE_MATCH_THRESHOLD = 0.10  # Match best price if score > 0.10
 
 
 def match_items_in_panel(panel_img: np.ndarray) -> List[Dict]:
@@ -45,37 +46,61 @@ def match_items_in_panel(panel_img: np.ndarray) -> List[Dict]:
                 results.append(_empty_match(slot_idx))
                 continue
 
-            # Crop price area from panel (this is where icons/prices are shown)
-            price_rel = slot_data["price"]
-            x = price_rel[0]
-            y = price_rel[1]
-            w = price_rel[2]
-            h = price_rel[3]
+            # Crop icon area for icon template matching (loại 2: price + item icon)
+            icon_rel = slot_data["icon"]
+            icon_x = icon_rel[0]
+            icon_y = icon_rel[1]
+            icon_w = icon_rel[2]
+            icon_h = icon_rel[3]
 
-            price_crop = panel_img[y:y+h, x:x+w]
-            if price_crop.size == 0:
+            icon_crop = panel_img[icon_y:icon_y+icon_h, icon_x:icon_x+icon_w]
+            if icon_crop.size == 0:
+                logger.warning(f"Slot {slot_idx}: empty icon crop")
                 results.append(_empty_match(slot_idx))
                 continue
+
+            logger.debug(f"Slot {slot_idx}: icon_crop size {icon_crop.shape}")
 
             # Try to match icon templates (loại 2: price + item icon)
             item_name = None
             confidence = 0
+            icon_scores = []
             for name, template in icon_templates.items():
-                conf = _match_template(price_crop, template)
+                conf = _match_template(icon_crop, template)
+                icon_scores.append((name, conf))
                 if conf > ICON_MATCH_THRESHOLD:
                     item_name = name
                     confidence = conf
-                    logger.debug(f"Slot {slot_idx}: matched icon {name} ({conf:.2f})")
+                    logger.info(f"Slot {slot_idx}: ✓ matched icon {name} ({conf:.3f})")
                     break
 
+            if icon_scores:
+                top_icon = max(icon_scores, key=lambda x: x[1])
+                logger.warning(f"Slot {slot_idx}: icon scores - {', '.join(f'{n}={c:.3f}' for n,c in icon_scores)}, best={top_icon[0]}({top_icon[1]:.3f})")
+
             # If no icon match, try price templates (loại 1: price only)
-            if item_name is None:
+            # Crop price area for price template matching
+            price_rel = slot_data["price"]
+            price_x = price_rel[0]
+            price_y = price_rel[1]
+            price_w = price_rel[2]
+            price_h = price_rel[3]
+
+            price_crop = panel_img[price_y:price_y+price_h, price_x:price_x+price_w]
+
+            price_scores = []
+            if item_name is None and price_crop.size > 0:
                 for name, template in price_templates.items():
                     conf = _match_template(price_crop, template)
+                    price_scores.append((name, conf))
                     if conf > PRICE_MATCH_THRESHOLD:
-                        logger.debug(f"Slot {slot_idx}: matched price template {name} ({conf:.2f})")
+                        logger.info(f"Slot {slot_idx}: ✓ matched price {name} ({conf:.3f})")
                         # Price templates don't have item_name, just indicate price was recognized
                         break
+
+                if price_scores:
+                    top_price = max(price_scores, key=lambda x: x[1])
+                    logger.warning(f"Slot {slot_idx}: price scores - {', '.join(f'{n}={c:.3f}' for n,c in price_scores)}, best={top_price[0]}({top_price[1]:.3f})")
 
             # Parse match result to get price/currency/purchasable
             # For now, we'll estimate from template name or mark as unknown
@@ -108,7 +133,7 @@ def _load_icon_templates() -> Dict[str, np.ndarray]:
         img = cv2.imread(str(png_file), cv2.IMREAD_COLOR)
         if img is not None:
             templates[name] = img
-            logger.debug(f"Loaded icon template: {name}")
+            logger.warning(f"Loaded icon template: {name} shape={img.shape}")
         else:
             logger.warning(f"Failed to load: {png_file}")
 
@@ -127,7 +152,7 @@ def _load_price_templates() -> Dict[str, np.ndarray]:
         img = cv2.imread(str(png_file), cv2.IMREAD_COLOR)
         if img is not None:
             templates[name] = img
-            logger.debug(f"Loaded price template: {name}")
+            logger.warning(f"Loaded price template: {name} shape={img.shape}")
         else:
             logger.warning(f"Failed to load: {png_file}")
 

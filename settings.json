@@ -1,10 +1,12 @@
 {
   "general_rule_enabled": true,
   "general_allowed_currencies": [
+    "gold",
+    "gem",
     "resource"
   ],
   "max_gems_per_purchase": 0,
-  "max_gems_per_session": 200,
+  "max_gems_per_session": 10000,
   "poll_interval_seconds": 300,
   "dry_run": false
 }

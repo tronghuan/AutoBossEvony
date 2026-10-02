@@ -110,6 +110,10 @@ class Runner:
                 self.last_scan_ts = datetime.utcnow().isoformat() + "Z"
                 self.last_scan_results = matches
 
+            # Debug: log all matches
+            for m in matches:
+                self._log(logging.INFO, f"Match slot {m['slot_index']}: {m['item_name']} @ {m['price']} {m['currency']} (purchasable={m['purchasable']})")
+
             # Process each slot
             config = self.config_store.get_all()
             purchased_count = 0
@@ -123,13 +127,13 @@ class Runner:
 
                 # Skip if no item matched or not purchasable
                 if not item_name or not purchasable:
-                    self._log(logging.DEBUG, f"Slot {slot_idx}: skip (no match or sold out)")
+                    self._log(logging.INFO, f"Slot {slot_idx}: skip (no match={not item_name} or sold out={not purchasable})")
                     continue
 
                 # Skip if gem limit exceeded
                 if currency == "gem":
                     if self.session_gems_spent + price > config.get("max_gems_per_session", 100000):
-                        self._log(logging.DEBUG, f"Slot {slot_idx}: skip (gem cap)")
+                        self._log(logging.INFO, f"Slot {slot_idx}: skip (gem limit exceeded: {self.session_gems_spent} + {price} > {config.get('max_gems_per_session', 100000)})")
                         continue
 
                 # Buy!
