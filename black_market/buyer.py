@@ -33,12 +33,12 @@ def buy_slot(
         return (True, "dry_run")
 
     try:
-        # Click the price badge
+        # Click the currency icon (left side of price badge)
         x, y, w, h = price_crop_coords
-        click_x = x + w // 2
+        click_x = x + 20  # Offset to hit icon on the left
         click_y = y + h // 2
 
-        logger.info(f"Slot {slot_index}: Clicking price badge at ({click_x}, {click_y})")
+        logger.info(f"Slot {slot_index}: Clicking price icon at ({click_x}, {click_y})")
         _click_at(click_x, click_y)
         time.sleep(0.5)
 
