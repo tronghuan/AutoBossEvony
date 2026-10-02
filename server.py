@@ -20,11 +20,17 @@ from black_market.runner import Runner
 from black_market.capture import crop_slots
 
 # Setup logging (single call, shared with all modules)
+log_file = Path(__file__).parent / "black_market.log"
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+    handlers=[
+        logging.FileHandler(log_file, encoding="utf-8"),
+        logging.StreamHandler(),
+    ]
 )
 logger = logging.getLogger(__name__)
+logger.info(f"Logs saved to: {log_file}")
 
 # FastAPI app
 app = FastAPI(title="Black Market Auto-Buy", version="1.0")
