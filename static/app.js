@@ -117,31 +117,8 @@ async function stopRunner() {
     }
 }
 
-// Store last capture slots for coordinate lookup
+// Store last capture slots
 let lastCaptureSlots = [];
-
-function copyCoordinates(slotIdx) {
-    const slot = lastCaptureSlots.find(s => s.index === slotIdx);
-    if (!slot) {
-        alert("Slot not found");
-        return;
-    }
-
-    // Calculate approximate coordinates based on slot position
-    // Assuming each slot card is ~150px wide with 15px gap
-    const slotPerRow = 3;
-    const col = slotIdx % slotPerRow;
-    const row = Math.floor(slotIdx / slotPerRow);
-    const cardWidth = 150;
-    const cardGap = 15;
-
-    const x = col * (cardWidth + cardGap) + 15;
-    const y = row * (cardWidth + cardGap) + 15;
-
-    const text = `Slot ${slotIdx}: (${x}, ${y})\nIcon: (${x}, ${y}, 100, 110)\nPrice: (${x}, ${y + 130}, 100, 60)`;
-    navigator.clipboard.writeText(text);
-    alert("Coordinates copied to clipboard:\n" + text);
-}
 
 async function captureMarket() {
     const btn = document.getElementById("btn-capture");
@@ -173,9 +150,9 @@ function showCapturePreview(slots) {
     slots.forEach(slot => {
         const matched = slot.matched_name ? `Matched: ${slot.matched_name} (${(slot.confidence * 100).toFixed(0)}%)` : "New Icon";
         const html = `
-            <div class="slot-card" onclick="copyCoordinates(${slot.index})" style="cursor: pointer; position: relative;">
-                <img src="data:image/png;base64,${slot.icon_crop_base64}" alt="Slot ${slot.index}" style="cursor: pointer;">
-                <div class="slot-label">Slot ${slot.index} <span style="color: #666; font-size: 0.8em;">(click to copy coords)</span></div>
+            <div class="slot-card">
+                <img src="data:image/png;base64,${slot.icon_crop_base64}" alt="Slot ${slot.index}">
+                <div class="slot-label">Slot ${slot.index}</div>
                 <div class="slot-match">${matched}</div>
                 <form class="slot-form" data-slot="${slot.index}" style="display: ${!slot.matched_name ? 'block' : 'none'}">
                     <input type="text" placeholder="Name" name="name" required>
