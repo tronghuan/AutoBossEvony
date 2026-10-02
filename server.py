@@ -383,6 +383,6 @@ if __name__ == "__main__":
         "server:app",
         host="127.0.0.1",
         port=8000,
-        reload=False,
+        reload=True,  # Auto-reload on file changes (config.py, etc)
         log_level="info",
     )
