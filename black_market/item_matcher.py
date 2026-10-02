@@ -24,20 +24,26 @@ def load_item_icons() -> Dict[str, str]:
     """Load icon files from items/ folder. Returns {item_name: base64_encoded_image}."""
     items = {}
 
+    logger.info(f"Loading items from: {ITEMS_DIR}")
+
     if not ITEMS_DIR.exists():
-        logger.warning(f"Items directory not found: {ITEMS_DIR}")
+        logger.error(f"Items directory NOT found: {ITEMS_DIR}")
         return items
 
-    for icon_file in ITEMS_DIR.glob("*.png"):
-        item_name = icon_file.stem  # filename without extension
+    icon_files = list(ITEMS_DIR.glob("*.png"))
+    logger.info(f"Found {len(icon_files)} icon files")
+
+    for icon_file in icon_files:
+        item_name = icon_file.stem
         try:
             with open(icon_file, "rb") as f:
                 encoded = base64.b64encode(f.read()).decode("utf-8")
                 items[item_name] = encoded
-                logger.debug(f"Loaded item icon: {item_name}")
+                logger.info(f"✓ Loaded icon: {item_name}")
         except Exception as e:
-            logger.warning(f"Failed to load {icon_file}: {e}")
+            logger.error(f"✗ Failed to load {icon_file}: {e}")
 
+    logger.info(f"Total items loaded: {len(items)}")
     return items
 
 
