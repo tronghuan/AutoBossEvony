@@ -69,36 +69,23 @@ def buy_slot(
 
 def _click_at(x: int, y: int) -> None:
     """
-    Click at absolute screen coordinates.
-
-    Uses a hybrid approach: move real cursor (for hover state) and send
-    PostMessage click (for window interaction).
+    Click at absolute screen coordinates using pyautogui.
     """
-    from window_locator import get_active_window_rect
+    import pyautogui
 
     try:
-        import pyautogui
-
         # Move cursor to show hover state
         pyautogui.moveTo(x, y)
-        time.sleep(0.05)
-
-        # Try to get active game window and click via PostMessage
-        game_window = get_active_window_rect()
-        if game_window:
-            from window_locator import click_window
-
-            click_window(game_window, x, y)
-        else:
-            # Fallback: just use pyautogui click
-            pyautogui.click(x, y)
-
         time.sleep(0.1)
-    except Exception as e:
-        logger.warning(f"Click failed, retrying with pyautogui: {e}")
-        import pyautogui
 
+        # Click with pyautogui (direct, reliable)
         pyautogui.click(x, y)
+        logger.debug(f"Clicked at ({x}, {y})")
+
+        time.sleep(0.2)
+    except Exception as e:
+        logger.error(f"Click at ({x}, {y}) failed: {e}")
+        raise
 
 
 def _wait_for_confirm_popup(timeout: int = 3) -> Tuple[bool, Tuple[int, int] | None]:
