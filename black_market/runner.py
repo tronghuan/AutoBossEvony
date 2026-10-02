@@ -12,6 +12,7 @@ from black_market.icon_library import IconLibrary
 from black_market.price_reader import read_slot_prices
 from black_market.rules import evaluate_slot
 from black_market.history_store import HistoryStore, PurchaseRecord
+from black_market.buyer import buy_slot
 
 logger = logging.getLogger(__name__)
 
@@ -163,9 +164,21 @@ class Runner:
                     self._log(logging.DEBUG, f"Skip: {log_msg}")
                     continue
 
-                # Log purchase
+                # Execute purchase
                 self._log(logging.INFO, f"Buy: {log_msg}")
 
+                # TODO: get actual screen coordinates of price badge from crop_slots
+                # For now, use placeholder (will need integration with bm_config regions)
+                price_region = (0, 0, 80, 30)  # (x, y, w, h) - needs real coords
+
+                dry_run = config.get("dry_run", True)
+                success, reason = buy_slot(slot_idx, price_region, dry_run=dry_run)
+
+                if not success and not dry_run:
+                    self._log(logging.WARNING, f"Slot {slot_idx}: purchase failed - {reason}")
+                    continue
+
+                # Log the purchase
                 record = PurchaseRecord(
                     ts=self.last_scan_ts or datetime.utcnow().isoformat(),
                     slot_index=slot_idx,
@@ -175,7 +188,7 @@ class Runner:
                     unit_price=reading.price or 0,
                     quantity="1",  # TODO: parse quantity from price badge
                     total_spent=reading.price or 0,
-                    dry_run=1 if config.get("dry_run", True) else 0,
+                    dry_run=1 if dry_run else 0,
                     rule_reason=decision.reason,
                 )
                 self.history_store.log_purchase(record)
