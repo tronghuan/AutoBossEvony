@@ -1,0 +1,44 @@
+{
+  "icons": [
+    {
+      "id": "3ffbde2193cc",
+      "name": "1k-exp-de-vuong",
+      "template_file": "black_market\\icons\\3ffbde2193cc.png",
+      "allowed_currencies": [
+        "resource"
+      ],
+      "created_at": "2026-10-02T15:59:33.599756Z",
+      "updated_at": "2026-10-02T15:59:33.599756Z"
+    },
+    {
+      "id": "8ee5e241e5a1",
+      "name": "2k-exp-de-vuong",
+      "template_file": "black_market\\icons\\8ee5e241e5a1.png",
+      "allowed_currencies": [
+        "resource"
+      ],
+      "created_at": "2026-10-02T15:59:38.159574Z",
+      "updated_at": "2026-10-02T15:59:38.159574Z"
+    },
+    {
+      "id": "c54ff7b796ae",
+      "name": "da-50m",
+      "template_file": "black_market\\icons\\c54ff7b796ae.png",
+      "allowed_currencies": [
+        "gem"
+      ],
+      "created_at": "2026-10-02T15:59:40.059035Z",
+      "updated_at": "2026-10-02T15:59:40.059035Z"
+    },
+    {
+      "id": "1bb37d715493",
+      "name": "nhan-goc-canh",
+      "template_file": "black_market\\icons\\1bb37d715493.png",
+      "allowed_currencies": [
+        "gem"
+      ],
+      "created_at": "2026-10-02T15:59:42.125083Z",
+      "updated_at": "2026-10-02T15:59:42.125083Z"
+    }
+  ]
+}

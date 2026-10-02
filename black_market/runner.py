@@ -6,11 +6,9 @@ from collections import deque
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from black_market.capture import capture_market_panel, crop_slots, get_panel_screenshot_base64
+from black_market.capture import capture_market_panel, get_panel_screenshot_base64
 from black_market.config_store import ConfigStore
-from black_market.icon_library import IconLibrary
-from black_market.price_reader import read_slot_prices
-from black_market.rules import evaluate_slot
+from black_market.item_matcher import match_items_in_panel
 from black_market.history_store import HistoryStore, PurchaseRecord
 from black_market.buyer import buy_slot
 from black_market.bm_config import SLOT_REGIONS, PANEL_OFFSET_X, PANEL_OFFSET_Y
@@ -95,18 +93,12 @@ class Runner:
             self.running = False
 
     def _do_scan(self) -> None:
-        """Perform one full scan: capture -> match -> read prices -> evaluate -> buy."""
+        """Perform one full scan: capture -> match items with Gemini -> buy."""
         try:
             # Capture panel
             panel_img = capture_market_panel()
             if panel_img is None:
                 self._log(logging.ERROR, "Failed to capture market panel")
-                return
-
-            # Crop slots
-            slots = crop_slots(panel_img)
-            if not slots:
-                self._log(logging.ERROR, "Failed to crop slots")
                 return
 
             # Get base64 for Gemini
@@ -115,93 +107,74 @@ class Runner:
                 self._log(logging.ERROR, "Failed to encode panel for Gemini")
                 return
 
-            # Read prices via Gemini
-            slot_readings = read_slot_prices(panel_b64)
-            if not slot_readings:
-                self._log(logging.ERROR, "Failed to read slot prices")
+            # Match items using Gemini Vision
+            matches = match_items_in_panel(panel_b64)
+            if not matches:
+                self._log(logging.WARNING, "No item matches found")
                 return
 
             with self._status_lock:
                 self.last_scan_ts = datetime.utcnow().isoformat() + "Z"
-                self.last_scan_results = [r.to_dict() for r in slot_readings]
+                self.last_scan_results = matches
 
-            # Evaluate and log each slot
+            # Process each slot
             config = self.config_store.get_all()
-            icon_rules = self._build_icon_rules()
-
             purchased_count = 0
-            for slot_idx, slot_data in slots:
-                icon_crop = slot_data["icon_crop"]
 
-                # Match icon
-                icon_id, icon_name, icon_conf = self.icon_library.match_icon(icon_crop)
+            for match in matches:
+                slot_idx = match["slot_index"]
+                item_name = match["item_name"]
+                price = match["price"]
+                currency = match["currency"]
+                purchasable = match["purchasable"]
 
-                # Get reading for this slot
-                reading = next((r for r in slot_readings if r.slot_index == slot_idx), None)
-                if not reading:
-                    self._log(logging.WARNING, f"Slot {slot_idx}: no reading from Gemini")
+                # Skip if no item matched or not purchasable
+                if not item_name or not purchasable:
+                    self._log(logging.DEBUG, f"Slot {slot_idx}: skip (no match or sold out)")
                     continue
 
-                if reading.error:
-                    self._log(logging.WARNING, f"Slot {slot_idx}: {reading.error}")
-                    continue
+                # Skip if gem limit exceeded
+                if currency == "gem":
+                    if self.session_gems_spent + price > config.get("max_gems_per_session", 100000):
+                        self._log(logging.DEBUG, f"Slot {slot_idx}: skip (gem cap)")
+                        continue
 
-                # Evaluate rule
-                decision = evaluate_slot(
-                    matched_icon_id=icon_id,
-                    matched_icon_name=icon_name,
-                    currency=reading.currency or "unknown",
-                    price=reading.price or 0,
-                    purchasable=reading.purchasable,
-                    config=config,
-                    session_gems_spent=self.session_gems_spent,
-                    icon_rules=icon_rules,
-                )
-
-                item_name = icon_name or "unknown"
-                log_msg = f"Slot {slot_idx} ({item_name}): {decision.reason}"
-
-                if not decision.buy:
-                    self._log(logging.DEBUG, f"Skip: {log_msg}")
-                    continue
-
-                # Execute purchase
-                self._log(logging.INFO, f"Buy: {log_msg}")
+                # Buy!
+                self._log(logging.INFO, f"Buy: Slot {slot_idx} ({item_name}) - {price} {currency}")
 
                 # Calculate screen coordinates of price badge
-                price_rel = SLOT_REGIONS[slot_idx]["price"]  # (x, y, w, h) relative to panel
+                price_rel = SLOT_REGIONS[slot_idx]["price"]
                 price_x = PANEL_OFFSET_X + price_rel[0]
                 price_y = PANEL_OFFSET_Y + price_rel[1]
                 price_region = (price_x, price_y, price_rel[2], price_rel[3])
 
-                dry_run = config.get("dry_run", True)
+                dry_run = config.get("dry_run", False)
                 success, reason = buy_slot(slot_idx, price_region, dry_run=dry_run)
 
-                if not success and not dry_run:
+                if success or dry_run:
+                    # Log purchase
+                    record = PurchaseRecord(
+                        ts=self.last_scan_ts or datetime.utcnow().isoformat(),
+                        slot_index=slot_idx,
+                        icon_id=None,
+                        item_name=item_name,
+                        currency=currency,
+                        unit_price=price,
+                        quantity="1",
+                        total_spent=price,
+                        dry_run=1 if dry_run else 0,
+                        rule_reason="matched_item",
+                    )
+                    self.history_store.log_purchase(record)
+                    purchased_count += 1
+
+                    # Track gems
+                    if currency == "gem":
+                        self.session_gems_spent += price
+                else:
                     self._log(logging.WARNING, f"Slot {slot_idx}: purchase failed - {reason}")
-                    continue
 
-                # Log the purchase
-                record = PurchaseRecord(
-                    ts=self.last_scan_ts or datetime.utcnow().isoformat(),
-                    slot_index=slot_idx,
-                    icon_id=icon_id,
-                    item_name=item_name,
-                    currency=reading.currency or "unknown",
-                    unit_price=reading.price or 0,
-                    quantity="1",  # TODO: parse quantity from price badge
-                    total_spent=reading.price or 0,
-                    dry_run=1 if dry_run else 0,
-                    rule_reason=decision.reason,
-                )
-                self.history_store.log_purchase(record)
-                purchased_count += 1
-
-                # Track gems spent
-                if reading.currency == "gem":
-                    self.session_gems_spent += reading.price or 0
-
-            self._log(logging.INFO, f"Scan complete: {purchased_count} purchased (dry_run={config.get('dry_run', True)})")
+            self._log(logging.INFO, f"Scan complete: {purchased_count} purchased (dry_run={config.get('dry_run', False)})")
 
             # Click refresh button after purchases
             if purchased_count > 0:
