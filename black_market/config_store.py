@@ -11,11 +11,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SETTINGS = {
     "general_rule_enabled": True,
-    "general_allowed_currencies": ["gold", "resource"],
+    "general_allowed_currencies": ["gold", "gem", "resource"],
     "max_gems_per_purchase": 0,
-    "max_gems_per_session": 200,
+    "max_gems_per_session": 100000,
     "poll_interval_seconds": 300,
-    "dry_run": True,
+    "dry_run": False,
 }
 
 SETTINGS_FILE = Path("settings.json")

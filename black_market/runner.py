@@ -203,8 +203,24 @@ class Runner:
 
             self._log(logging.INFO, f"Scan complete: {purchased_count} purchased (dry_run={config.get('dry_run', True)})")
 
+            # Click refresh button after purchases
+            if purchased_count > 0:
+                self._click_refresh_button()
+
         except Exception as e:
             self._log(logging.ERROR, f"Error during scan: {e}")
+
+    def _click_refresh_button(self) -> None:
+        """Click refresh button to reload item list."""
+        import pyautogui
+        import time
+        try:
+            self._log(logging.INFO, "Clicking refresh button at (1270, 1116)...")
+            time.sleep(0.5)
+            pyautogui.click(1270, 1116)
+            self._log(logging.DEBUG, "Refresh button clicked")
+        except Exception as e:
+            self._log(logging.WARNING, f"Failed to click refresh button: {e}")
 
     def _build_icon_rules(self) -> Dict[str, List[str]]:
         """Build icon_id -> allowed_currencies dict from library."""
