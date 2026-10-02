@@ -34,7 +34,6 @@ class Runner:
         # Stores
         self.config_store = ConfigStore()
         self.history_store = HistoryStore()
-        self.icon_library = IconLibrary()
 
     def start(self) -> bool:
         """Start the background runner thread."""
