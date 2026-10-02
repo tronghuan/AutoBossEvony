@@ -123,7 +123,7 @@ async function captureMarket() {
     btn.textContent = "Capturing...";
 
     try {
-        const resp = await fetch(`${API_BASE}/icons/capture`);
+        const resp = await fetch(`${API_BASE}/icons/capture`, { method: "POST" });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
 
