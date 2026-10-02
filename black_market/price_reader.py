@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 import requests
 from dotenv import load_dotenv
 
-from black_market.bm_config import GEMINI_MODEL
+from black_market.bm_config import GEMINI_MODEL  # Now uses gemini-3.8-flash
 
 logger = logging.getLogger(__name__)
 

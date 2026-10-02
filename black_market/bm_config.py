@@ -43,7 +43,7 @@ ICON_MATCH_CONFIDENCE = 0.75  # cv2.matchTemplate confidence for icon matching
 CONFIRM_BUTTON_CONFIDENCE = 0.80  # Template match confidence for BUY_CONFIRM
 
 # Gemini Vision model
-GEMINI_MODEL = "gemini-2.5-flash"  # Real model ID (not the placeholder used elsewhere)
+GEMINI_MODEL = "gemini-3.8-flash"  # Latest available model (gemini-2.5-flash no longer available)
 
 # Template image paths
 BUY_CONFIRM_TEMPLATE = "templates/BuyConfirm.png"  # Must be captured before Phase 4
