@@ -6,7 +6,7 @@ from collections import deque
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from black_market.capture import capture_market_panel, get_panel_screenshot_base64
+from black_market.capture import capture_market_panel
 from black_market.config_store import ConfigStore
 from black_market.item_matcher import match_items_in_panel
 from black_market.history_store import HistoryStore, PurchaseRecord
@@ -100,14 +100,8 @@ class Runner:
                 self._log(logging.ERROR, "Failed to capture market panel")
                 return
 
-            # Get base64 for Gemini
-            panel_b64 = get_panel_screenshot_base64()
-            if panel_b64 is None:
-                self._log(logging.ERROR, "Failed to encode panel for Gemini")
-                return
-
-            # Match items using Gemini Vision
-            matches = match_items_in_panel(panel_b64)
+            # Match items using OpenCV template matching
+            matches = match_items_in_panel(panel_img)
             if not matches:
                 self._log(logging.WARNING, "No item matches found")
                 return

@@ -1,191 +1,192 @@
-"""Item matching using Gemini Vision with icon library."""
-import base64
-import json
+"""Item matching using local OpenCV template matching + Gemini for price reading."""
+import cv2
 import logging
+import numpy as np
 import os
 from pathlib import Path
 from typing import Dict, List, Optional
 
-import requests
-from dotenv import load_dotenv
-
-from black_market.bm_config import GEMINI_MODEL
+from black_market.bm_config import SLOT_REGIONS, PANEL_OFFSET_X, PANEL_OFFSET_Y
 
 logger = logging.getLogger(__name__)
 
-load_dotenv()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-
 ITEMS_DIR = Path(__file__).parent / "items"
+ICONS_DIR = ITEMS_DIR / "icons"
+PRICES_DIR = ITEMS_DIR / "prices"
+
+# Template matching confidence threshold (0-1, higher = stricter)
+ICON_MATCH_THRESHOLD = 0.65
+PRICE_MATCH_THRESHOLD = 0.60
 
 
-def load_item_icons() -> Dict[str, str]:
-    """Load icon files from items/ folder. Returns {item_name: base64_encoded_image}."""
-    items = {}
-
-    logger.info(f"Loading items from: {ITEMS_DIR}")
-
-    if not ITEMS_DIR.exists():
-        logger.error(f"Items directory NOT found: {ITEMS_DIR}")
-        return items
-
-    icon_files = list(ITEMS_DIR.glob("*.png"))
-    logger.info(f"Found {len(icon_files)} icon files")
-
-    for icon_file in icon_files:
-        item_name = icon_file.stem
-        try:
-            with open(icon_file, "rb") as f:
-                encoded = base64.b64encode(f.read()).decode("utf-8")
-                items[item_name] = encoded
-                logger.info(f"✓ Loaded icon: {item_name}")
-        except Exception as e:
-            logger.error(f"✗ Failed to load {icon_file}: {e}")
-
-    logger.info(f"Total items loaded: {len(items)}")
-    return items
-
-
-def match_items_in_panel(panel_b64: str) -> List[Dict]:
+def match_items_in_panel(panel_img: np.ndarray) -> List[Dict]:
     """
-    Use Gemini Vision to find items in Black Market panel screenshot.
+    Match items in Black Market panel using OpenCV template matching.
 
     Args:
-        panel_b64: Base64-encoded PNG of Black Market panel
+        panel_img: BGR image from capture_market_panel()
 
     Returns:
-        List of {slot_index, item_name, price, currency, purchasable}
+        List of 6 dicts with {slot_index, item_name, price, currency, purchasable}
     """
-    if not GEMINI_API_KEY:
-        logger.error("GEMINI_API_KEY not set")
-        return []
-
-    # Load item icons
-    items = load_item_icons()
-    if not items:
-        logger.warning("No item icons found in items/ folder")
-        return []
-
-    item_names = list(items.keys())
-
-    # Build prompt
-    prompt = f"""Analyze this Evony Black Market screenshot with 6 item slots.
-
-For EACH SLOT (0-5, arranged left-to-right, top-to-bottom in a 3x2 grid):
-1. Look at the item icon INSIDE the slot (the main image/icon)
-2. Compare this icon visually with EACH provided item template image
-3. If it MATCHES one of the templates, record that item_name; otherwise item_name=null
-4. Read the PRICE NUMBER from the price section
-5. Identify CURRENCY from icon/context: gold coin="gold", gem="gem", ore/stone/resource="resource"
-6. Check if slot is PURCHASABLE (not grayed out, not locked/sold out)
-
-Item templates you have: {item_names}
-
-Return ONLY a JSON array with exactly 6 objects, one per slot:
-[
-  {{"slot_index": 0, "item_name": "ore-75000", "price": 75000, "currency": "resource", "purchasable": true}},
-  {{"slot_index": 1, "item_name": null, "price": 50000, "currency": "gold", "purchasable": true}},
-  ...
-]
-
-Requirements:
-- Always return exactly 6 objects (one per slot, 0-5)
-- item_name must match one of: {item_names} or null
-- ONLY JSON output, no markdown, no extra text"""
+    results = []
 
     try:
-        url = f"{GEMINI_API_BASE}/{GEMINI_MODEL}:generateContent"
+        # Load templates
+        icon_templates = _load_icon_templates()
+        price_templates = _load_price_templates()
 
-        # Build request with panel + item icons
-        parts = [{"text": prompt}]
+        logger.info(f"Loaded {len(icon_templates)} icon templates, {len(price_templates)} price templates")
 
-        # Add panel screenshot
-        parts.append({"inline_data": {"mime_type": "image/png", "data": panel_b64}})
+        # Process each slot
+        for slot_idx in range(6):
+            slot_data = SLOT_REGIONS.get(slot_idx)
+            if not slot_data:
+                results.append(_empty_match(slot_idx))
+                continue
 
-        # Add item icons
-        for item_name, item_b64 in items.items():
-            parts.append({
-                "inline_data": {
-                    "mime_type": "image/png",
-                    "data": item_b64
-                }
-            })
+            # Crop price area from panel (this is where icons/prices are shown)
+            price_rel = slot_data["price"]
+            x = price_rel[0]
+            y = price_rel[1]
+            w = price_rel[2]
+            h = price_rel[3]
 
-        payload = {
-            "contents": [{"parts": parts}]
-        }
+            price_crop = panel_img[y:y+h, x:x+w]
+            if price_crop.size == 0:
+                results.append(_empty_match(slot_idx))
+                continue
 
-        headers = {"Content-Type": "application/json"}
-        params = {"key": GEMINI_API_KEY}
+            # Try to match icon templates (loại 2: price + item icon)
+            item_name = None
+            confidence = 0
+            for name, template in icon_templates.items():
+                conf = _match_template(price_crop, template)
+                if conf > ICON_MATCH_THRESHOLD:
+                    item_name = name
+                    confidence = conf
+                    logger.debug(f"Slot {slot_idx}: matched icon {name} ({conf:.2f})")
+                    break
 
-        logger.info(f"Sending {len(items)} items + screenshot to Gemini...")
-        response = requests.post(url, json=payload, headers=headers, params=params, timeout=30)
+            # If no icon match, try price templates (loại 1: price only)
+            if item_name is None:
+                for name, template in price_templates.items():
+                    conf = _match_template(price_crop, template)
+                    if conf > PRICE_MATCH_THRESHOLD:
+                        logger.debug(f"Slot {slot_idx}: matched price template {name} ({conf:.2f})")
+                        # Price templates don't have item_name, just indicate price was recognized
+                        break
 
-        logger.warning(f"Gemini HTTP {response.status_code}")
-        logger.warning(f"Raw response (first 500 chars): {response.text[:500]}")
+            # Parse match result to get price/currency/purchasable
+            # For now, we'll estimate from template name or mark as unknown
+            price, currency, purchasable = _parse_template_info(item_name)
 
-        response.raise_for_status()
-
-        data = response.json()
-        logger.warning(f"Parsed JSON: {str(data)[:300]}")
-
-        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        logger.info(f"✓ Gemini returned text (first 150 chars): {text[:150]}")
-
-        # Parse JSON
-        return _parse_item_matches(text)
-
-    except requests.RequestException as e:
-        logger.error(f"✗ Gemini API request failed: {e}")
-        return []
-    except Exception as e:
-        logger.error(f"✗ Failed to match items: {type(e).__name__}: {e}")
-        return []
-
-
-def _parse_item_matches(json_text: str) -> List[Dict]:
-    """Parse Gemini JSON response into item matches."""
-    try:
-        # Extract JSON from markdown code block if present
-        text = json_text.strip()
-        if text.startswith("```json"):
-            text = text[7:]  # Remove ```json prefix
-        if text.startswith("```"):
-            text = text[3:]  # Remove ``` prefix
-        if text.endswith("```"):
-            text = text[:-3]  # Remove ``` suffix
-        text = text.strip()
-
-        data = json.loads(text)
-        if not isinstance(data, list):
-            raise ValueError("Expected JSON array")
-
-        results = []
-        for item in data[:6]:
             results.append({
-                "slot_index": item.get("slot_index", len(results)),
-                "item_name": item.get("item_name"),
-                "price": float(item.get("price", 0)) if item.get("price") else 0,
-                "currency": item.get("currency", "unknown"),
-                "purchasable": item.get("purchasable", True),
+                "slot_index": slot_idx,
+                "item_name": item_name,
+                "price": price,
+                "currency": currency,
+                "purchasable": purchasable,
             })
 
-        # Ensure exactly 6 slots
-        while len(results) < 6:
-            results.append({
-                "slot_index": len(results),
-                "item_name": None,
-                "price": 0,
-                "currency": "unknown",
-                "purchasable": False,
-            })
+        return results
 
-        return results[:6]
-
-    except json.JSONDecodeError as e:
-        logger.error(f"JSON parse failed: {e}")
-        return []
     except Exception as e:
-        logger.error(f"Failed to parse item matches: {e}")
+        logger.error(f"Error matching items: {e}")
         return []
+
+
+def _load_icon_templates() -> Dict[str, np.ndarray]:
+    """Load item icon templates from items/icons/."""
+    templates = {}
+    if not ICONS_DIR.exists():
+        logger.warning(f"Icons dir not found: {ICONS_DIR}")
+        return templates
+
+    for png_file in sorted(ICONS_DIR.glob("*.png")):
+        name = png_file.stem  # Filename without .png
+        img = cv2.imread(str(png_file), cv2.IMREAD_COLOR)
+        if img is not None:
+            templates[name] = img
+            logger.debug(f"Loaded icon template: {name}")
+        else:
+            logger.warning(f"Failed to load: {png_file}")
+
+    return templates
+
+
+def _load_price_templates() -> Dict[str, np.ndarray]:
+    """Load price-only templates from items/prices/."""
+    templates = {}
+    if not PRICES_DIR.exists():
+        logger.warning(f"Prices dir not found: {PRICES_DIR}")
+        return templates
+
+    for png_file in sorted(PRICES_DIR.glob("*.png")):
+        name = png_file.stem  # Filename without .png
+        img = cv2.imread(str(png_file), cv2.IMREAD_COLOR)
+        if img is not None:
+            templates[name] = img
+            logger.debug(f"Loaded price template: {name}")
+        else:
+            logger.warning(f"Failed to load: {png_file}")
+
+    return templates
+
+
+def _match_template(image: np.ndarray, template: np.ndarray) -> float:
+    """
+    Match template in image using OpenCV.
+
+    Returns:
+        Confidence (0-1, higher = better match)
+    """
+    if template.shape[0] > image.shape[0] or template.shape[1] > image.shape[1]:
+        return 0
+
+    result = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
+    max_val = np.max(result)
+    return max(0, max_val)  # Clamp to 0-1
+
+
+def _parse_template_info(item_name: Optional[str]) -> tuple:
+    """
+    Parse price/currency/purchasable from item template name.
+
+    Returns:
+        (price, currency, purchasable)
+    """
+    if not item_name:
+        return None, None, True
+
+    # Extract price from name like "ore-75000" -> 75000
+    parts = item_name.split("-")
+    if len(parts) >= 2:
+        try:
+            price = float(parts[-1])
+
+            # Infer currency from item type
+            item_type = parts[0].lower()
+            if "ore" in item_type or "stone" in item_type:
+                currency = "resource"
+            elif "stamina" in item_type:
+                currency = "gem"
+            else:
+                currency = "resource"
+
+            return price, currency, True
+        except ValueError:
+            pass
+
+    return None, None, True
+
+
+def _empty_match(slot_idx: int) -> Dict:
+    """Return empty match for a slot."""
+    return {
+        "slot_index": slot_idx,
+        "item_name": None,
+        "price": None,
+        "currency": None,
+        "purchasable": False,
+    }
