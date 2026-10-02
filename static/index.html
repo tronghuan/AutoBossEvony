@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Black Market Auto-Buy - Evony</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Black Market Auto-Buy</h1>
+            <p class="subtitle">Evony Game Automation Tool</p>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+            <button class="tab-btn" data-tab="icons">Icon Library</button>
+            <button class="tab-btn" data-tab="settings">Settings</button>
+            <button class="tab-btn" data-tab="history">History</button>
+        </nav>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content active">
+            <section class="panel">
+                <h2>Runner Control</h2>
+                <div class="control-buttons">
+                    <button id="btn-start" class="btn btn-primary">Start</button>
+                    <button id="btn-stop" class="btn btn-danger">Stop</button>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Status</h2>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <span class="label">Running:</span>
+                        <span id="status-running" class="value">—</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Dry Run:</span>
+                        <span id="status-dry-run" class="value">—</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Session Gems Spent:</span>
+                        <span id="status-gems" class="value">—</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Last Scan:</span>
+                        <span id="status-last-scan" class="value">—</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Recent Log</h2>
+                <div id="log-container" class="log-box">
+                    <p class="placeholder">Waiting for logs...</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Icon Library Tab -->
+        <div id="icons" class="tab-content">
+            <section class="panel">
+                <h2>Icon Library</h2>
+                <button id="btn-capture" class="btn btn-primary">Capture Market Now</button>
+            </section>
+
+            <section class="panel" id="capture-preview" style="display: none;">
+                <h2>New Icons to Label</h2>
+                <div id="capture-slots" class="slots-grid">
+                    <!-- Dynamically filled -->
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Your Icons</h2>
+                <div id="icons-list" class="icons-list">
+                    <p class="placeholder">No icons yet</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Settings Tab -->
+        <div id="settings" class="tab-content">
+            <section class="panel">
+                <h2>Purchase Rules</h2>
+                <label class="checkbox">
+                    <input type="checkbox" id="setting-general-rule" checked>
+                    <span>Enable General Rule</span>
+                </label>
+                <div class="form-group">
+                    <label>Allowed Currencies (General Rule):</label>
+                    <div class="currency-checkboxes">
+                        <label class="checkbox">
+                            <input type="checkbox" id="currency-gold" checked>
+                            <span>Gold</span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="checkbox" id="currency-gem">
+                            <span>Gems</span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="checkbox" id="currency-resource" checked>
+                            <span>Resources</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Gem Limits</h2>
+                <div class="form-group">
+                    <label for="setting-max-gems-purchase">Max Gems Per Purchase:</label>
+                    <input type="number" id="setting-max-gems-purchase" min="0" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="setting-max-gems-session">Max Gems Per Session:</label>
+                    <input type="number" id="setting-max-gems-session" min="0" value="200">
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Runner Settings</h2>
+                <div class="form-group">
+                    <label for="setting-poll-interval">Poll Interval (seconds):</label>
+                    <input type="number" id="setting-poll-interval" min="30" value="300">
+                    <small>Minimum 30 seconds</small>
+                </div>
+                <label class="checkbox">
+                    <input type="checkbox" id="setting-dry-run" checked>
+                    <span>Dry Run Mode (log only, no actual purchases)</span>
+                </label>
+            </section>
+
+            <div class="action-buttons">
+                <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+            </div>
+        </div>
+
+        <!-- History Tab -->
+        <div id="history" class="tab-content">
+            <section class="panel">
+                <h2>History Summary</h2>
+                <div class="tabs-secondary">
+                    <button class="tab-btn-secondary active" data-tab-history="by-day">By Day</button>
+                    <button class="tab-btn-secondary" data-tab-history="by-item">By Item</button>
+                    <button class="tab-btn-secondary" data-tab-history="by-currency">By Currency</button>
+                    <button class="tab-btn-secondary" data-tab-history="raw">Raw Purchases</button>
+                </div>
+
+                <div id="by-day" class="history-view active">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Count</th>
+                                <th>Total Gold</th>
+                                <th>Total Gems</th>
+                                <th>Total Resources</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-by-day">
+                            <tr><td colspan="5" class="placeholder">No data</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="by-item" class="history-view">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Count</th>
+                                <th>Total Spent</th>
+                                <th>Currencies</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-by-item">
+                            <tr><td colspan="4" class="placeholder">No data</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="by-currency" class="history-view">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Currency</th>
+                                <th>Count</th>
+                                <th>Total Spent</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-by-currency">
+                            <tr><td colspan="3" class="placeholder">No data</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="raw" class="history-view">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Item</th>
+                                <th>Currency</th>
+                                <th>Amount</th>
+                                <th>Type</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-raw">
+                            <tr><td colspan="5" class="placeholder">No data</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
