@@ -13,6 +13,7 @@ from black_market.price_reader import read_slot_prices
 from black_market.rules import evaluate_slot
 from black_market.history_store import HistoryStore, PurchaseRecord
 from black_market.buyer import buy_slot
+from black_market.bm_config import SLOT_REGIONS, PANEL_OFFSET_X, PANEL_OFFSET_Y
 
 logger = logging.getLogger(__name__)
 
@@ -167,9 +168,11 @@ class Runner:
                 # Execute purchase
                 self._log(logging.INFO, f"Buy: {log_msg}")
 
-                # TODO: get actual screen coordinates of price badge from crop_slots
-                # For now, use placeholder (will need integration with bm_config regions)
-                price_region = (0, 0, 80, 30)  # (x, y, w, h) - needs real coords
+                # Calculate screen coordinates of price badge
+                price_rel = SLOT_REGIONS[slot_idx]["price"]  # (x, y, w, h) relative to panel
+                price_x = PANEL_OFFSET_X + price_rel[0]
+                price_y = PANEL_OFFSET_Y + price_rel[1]
+                price_region = (price_x, price_y, price_rel[2], price_rel[3])
 
                 dry_run = config.get("dry_run", True)
                 success, reason = buy_slot(slot_idx, price_region, dry_run=dry_run)
