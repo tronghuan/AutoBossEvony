@@ -20,27 +20,27 @@ PANEL_OFFSET_Y = 87  # Top-left y of market panel
 #  (Trai)    (Giua)     (Phai)
 SLOT_REGIONS = {
     0: {  # Slot 0 (Hang 1, Cot 1 - Tren-Trai)
-        "icon": (80, 447, 120, 120),
+        "icon": (55, 422, 200, 200),
         "price": (62, 617, 160, 55),
     },
     1: {  # Slot 1 (Hang 1, Cot 2 - Tren-Giua)
-        "icon": (287, 451, 120, 120),
+        "icon": (262, 426, 200, 200),
         "price": (268, 617, 160, 55),
     },
     2: {  # Slot 2 (Hang 1, Cot 3 - Tren-Phai)
-        "icon": (492, 453, 120, 120),
+        "icon": (467, 428, 200, 200),
         "price": (474, 617, 160, 55),
     },
     3: {  # Slot 3 (Hang 2, Cot 1 - Duoi-Trai)
-        "icon": (80, 723, 120, 120),
+        "icon": (55, 698, 200, 200),
         "price": (62, 888, 160, 55),
     },
     4: {  # Slot 4 (Hang 2, Cot 2 - Duoi-Giua)
-        "icon": (290, 724, 120, 120),
+        "icon": (265, 699, 200, 200),
         "price": (267, 888, 160, 55),
     },
     5: {  # Slot 5 (Hang 2, Cot 3 - Duoi-Phai)
-        "icon": (493, 724, 120, 120),
+        "icon": (468, 699, 200, 200),
         "price": (474, 888, 160, 55),
     },
 }
