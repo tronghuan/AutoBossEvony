@@ -150,7 +150,17 @@ ONLY JSON, no other text."""
 def _parse_item_matches(json_text: str) -> List[Dict]:
     """Parse Gemini JSON response into item matches."""
     try:
-        data = json.loads(json_text)
+        # Extract JSON from markdown code block if present
+        text = json_text.strip()
+        if text.startswith("```json"):
+            text = text[7:]  # Remove ```json prefix
+        if text.startswith("```"):
+            text = text[3:]  # Remove ``` prefix
+        if text.endswith("```"):
+            text = text[:-3]  # Remove ``` suffix
+        text = text.strip()
+
+        data = json.loads(text)
         if not isinstance(data, list):
             raise ValueError("Expected JSON array")
 
