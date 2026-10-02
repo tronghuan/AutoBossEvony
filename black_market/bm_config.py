@@ -5,36 +5,43 @@
 # 2. 6 slot regions (2x3 grid, each slot có 2 sub-regions: icon + price)
 
 # Stub values (must be calibrated for your screen resolution via capture_helper.py)
-BLACK_MARKET_PANEL = (250, 100, 800, 600)  # (x, y, width, height) of full market panel
-PANEL_OFFSET_X = 250  # Top-left x of market panel
-PANEL_OFFSET_Y = 100  # Top-left y of market panel
+BLACK_MARKET_PANEL = (927, 87, 696, 1237)  # (x, y, width, height) of full market panel
+PANEL_OFFSET_X = 927  # Top-left x of market panel
+PANEL_OFFSET_Y = 87  # Top-left y of market panel
 
-# 6 slot positions (2 columns x 3 rows) relative to panel top-left
-# Each slot has: (icon_region, price_region) as (x, y, w, h) tuples relative to panel
+# 6 slot positions (3 columns x 2 rows) relative to panel top-left
+# Layout:
+# ┌──────────┬──────────┬──────────┐
+# │ Slot 0   │ Slot 1   │ Slot 2   │  Hang 1 (Tren)
+# ├──────────┼──────────┼──────────┤
+# │ Slot 3   │ Slot 4   │ Slot 5   │  Hang 2 (Duoi)
+# └──────────┴──────────┴──────────┘
+#   Cot 1      Cot 2      Cot 3
+#  (Trai)    (Giua)     (Phai)
 SLOT_REGIONS = {
-    0: {  # Slot 0 (top-left)
-        "icon": (20, 10, 80, 80),  # (x, y, w, h) of icon box within slot
-        "price": (20, 100, 80, 30),  # (x, y, w, h) of price badge below icon
+    0: {  # Slot 0 (Hang 1, Cot 1 - Tren-Trai)
+        "icon": (149, 511, 100, 110),
+        "price": (149, 644, 100, 60),
     },
-    1: {  # Slot 1 (top-right)
-        "icon": (420, 10, 80, 80),
-        "price": (420, 100, 80, 30),
+    1: {  # Slot 1 (Hang 1, Cot 2 - Tren-Giua)
+        "icon": (350, 505, 100, 110),
+        "price": (350, 642, 100, 60),
     },
-    2: {  # Slot 2 (middle-left)
-        "icon": (20, 200, 80, 80),
-        "price": (20, 280, 80, 30),
+    2: {  # Slot 2 (Hang 1, Cot 3 - Tren-Phai)
+        "icon": (553, 509, 100, 110),
+        "price": (553, 645, 100, 60),
     },
-    3: {  # Slot 3 (middle-right)
-        "icon": (420, 200, 80, 80),
-        "price": (420, 280, 80, 30),
+    3: {  # Slot 3 (Hang 2, Cot 1 - Duoi-Trai)
+        "icon": (153, 783, 100, 110),
+        "price": (153, 918, 100, 60),
     },
-    4: {  # Slot 4 (bottom-left)
-        "icon": (20, 390, 80, 80),
-        "price": (20, 470, 80, 30),
+    4: {  # Slot 4 (Hang 2, Cot 2 - Duoi-Giua)
+        "icon": (354, 785, 100, 110),
+        "price": (354, 918, 100, 60),
     },
-    5: {  # Slot 5 (bottom-right)
-        "icon": (420, 390, 80, 80),
-        "price": (420, 470, 80, 30),
+    5: {  # Slot 5 (Hang 2, Cot 3 - Duoi-Phai)
+        "icon": (555, 793, 100, 110),
+        "price": (555, 918, 100, 60),
     },
 }
 
