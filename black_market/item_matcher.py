@@ -70,32 +70,29 @@ def match_items_in_panel(panel_b64: str) -> List[Dict]:
     item_names = list(items.keys())
 
     # Build prompt
-    prompt = f"""Analyze this Evony Black Market screenshot.
+    prompt = f"""Analyze this Evony Black Market screenshot with 6 item slots.
 
-CRITICAL: For EACH SLOT, compare the PRICE ICON (currency symbol next to price number) with each item template image.
+For EACH SLOT (0-5, arranged left-to-right, top-to-bottom in a 3x2 grid):
+1. Look at the item icon INSIDE the slot (the main image/icon)
+2. Compare this icon visually with EACH provided item template image
+3. If it MATCHES one of the templates, record that item_name; otherwise item_name=null
+4. Read the PRICE NUMBER from the price section
+5. Identify CURRENCY from icon/context: gold coin="gold", gem="gem", ore/stone/resource="resource"
+6. Check if slot is PURCHASABLE (not grayed out, not locked/sold out)
 
-For each slot (0-5, left-to-right, top-to-bottom):
-1. Find the price section at bottom of slot
-2. Look at the CURRENCY ICON next to the price number
-3. Compare this icon visually with each provided item template image - check if they look the SAME
-4. If icon MATCHES a template image, record that item_name
-5. Read the price number
-6. Identify currency: gold coin = "gold", blue gem = "gem", ore/stone = "resource"
-7. Check if slot is purchasable (not grayed/locked)
+Item templates you have: {item_names}
 
-Return ONLY JSON array with exactly 6 objects:
+Return ONLY a JSON array with exactly 6 objects, one per slot:
 [
-  {{
-    "slot_index": 0,
-    "item_name": null,
-    "price": 50000,
-    "currency": "gold",
-    "purchasable": true
-  }},
+  {{"slot_index": 0, "item_name": "ore-75000", "price": 75000, "currency": "resource", "purchasable": true}},
+  {{"slot_index": 1, "item_name": null, "price": 50000, "currency": "gold", "purchasable": true}},
   ...
 ]
 
-ONLY JSON, no other text."""
+Requirements:
+- Always return exactly 6 objects (one per slot, 0-5)
+- item_name must match one of: {item_names} or null
+- ONLY JSON output, no markdown, no extra text"""
 
     try:
         url = f"{GEMINI_API_BASE}/{GEMINI_MODEL}:generateContent"
