@@ -121,31 +121,26 @@ def _is_confirm_popup_visible() -> bool:
 
 def _find_confirm_button() -> Tuple[int, int] | None:
     """
-    Use template matching to locate the Confirm button.
+    Locate the Confirm button.
 
-    Returns:
-        (center_x, center_y) of button, or None if not found
+    First tries template matching if BuyConfirm.png exists,
+    else returns hardcoded position.
     """
     try:
-        # Take full screenshot
+        # Try template matching first
         screenshot = take_screenshot()
-        if screenshot is None:
-            return None
-
-        # Template match for Confirm button
-        match_loc = find_image_on_screen(
-            BUY_CONFIRM_TEMPLATE,
-            region=None,
-            confidence=CONFIRM_BUTTON_CONFIDENCE,
-        )
-
-        if match_loc:
-            x, y = match_loc
-            # Return center of match
-            return (x + 20, y + 20)
-
-        return None
-
+        if screenshot is not None:
+            match_loc = find_image_on_screen(
+                BUY_CONFIRM_TEMPLATE,
+                region=None,
+                confidence=CONFIRM_BUTTON_CONFIDENCE,
+            )
+            if match_loc:
+                x, y = match_loc
+                return (x + 20, y + 20)
     except Exception as e:
-        logger.error(f"Error finding Confirm button: {e}")
-        return None
+        logger.debug(f"Template matching failed: {e}")
+
+    # Fallback: hardcoded confirm button position (calibrated by user)
+    logger.debug("Using hardcoded Confirm button position (1280, 818)")
+    return (1280, 818)
