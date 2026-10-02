@@ -122,21 +122,28 @@ ONLY JSON, no other text."""
         headers = {"Content-Type": "application/json"}
         params = {"key": GEMINI_API_KEY}
 
+        logger.info(f"Sending {len(items)} items + screenshot to Gemini...")
         response = requests.post(url, json=payload, headers=headers, params=params, timeout=30)
+
+        logger.info(f"Gemini HTTP {response.status_code}")
+        logger.debug(f"Raw response (first 500 chars): {response.text[:500]}")
+
         response.raise_for_status()
 
         data = response.json()
+        logger.debug(f"Parsed JSON: {str(data)[:300]}")
+
         text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        logger.debug(f"Gemini response: {text[:200]}...")
+        logger.info(f"✓ Gemini returned text (first 150 chars): {text[:150]}")
 
         # Parse JSON
         return _parse_item_matches(text)
 
     except requests.RequestException as e:
-        logger.error(f"Gemini API request failed: {e}")
+        logger.error(f"✗ Gemini API request failed: {e}")
         return []
     except Exception as e:
-        logger.error(f"Failed to match items: {e}")
+        logger.error(f"✗ Failed to match items: {type(e).__name__}: {e}")
         return []
 
 
