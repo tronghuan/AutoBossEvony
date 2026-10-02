@@ -303,9 +303,25 @@ async function updateStatus() {
         logContainer.innerHTML = currentStatus.recent_log.map(line => `<p>${escapeHtml(line)}</p>`).join("");
         logContainer.scrollTop = logContainer.scrollHeight; // Auto-scroll to bottom
 
-        // Update button states
-        document.getElementById("btn-start").disabled = currentStatus.running;
-        document.getElementById("btn-stop").disabled = !currentStatus.running;
+        // Update button states and visual feedback
+        const btnStart = document.getElementById("btn-start");
+        const btnStop = document.getElementById("btn-stop");
+
+        btnStart.disabled = currentStatus.running;
+        btnStop.disabled = !currentStatus.running;
+
+        // Add active class to show running state
+        if (currentStatus.running) {
+            btnStart.classList.add("active");
+            btnStop.style.backgroundColor = "#00cc00";
+            btnStop.style.boxShadow = "0 0 10px rgba(0, 204, 0, 0.6)";
+        } else {
+            btnStart.classList.remove("active");
+            btnStart.style.backgroundColor = "";
+            btnStart.style.boxShadow = "";
+            btnStop.style.backgroundColor = "";
+            btnStop.style.boxShadow = "";
+        }
     } catch (e) {
         console.error("Error updating status:", e);
     }

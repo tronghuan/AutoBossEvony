@@ -146,6 +146,26 @@ header h1 {
     background-color: #990000;
 }
 
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btn-primary.active {
+    background-color: var(--color-success);
+    animation: pulse 1s infinite;
+}
+
+.btn-primary.active::after {
+    content: " ● Running";
+    font-size: 0.85em;
+}
+
+@keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0, 204, 0, 0.7); }
+    50% { box-shadow: 0 0 0 8px rgba(0, 204, 0, 0); }
+}
+
 .control-buttons {
     display: flex;
     gap: 10px;
