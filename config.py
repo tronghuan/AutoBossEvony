@@ -232,7 +232,7 @@ ENABLE_FAILSAFE = True
 #   1. Mở Task Manager (Ctrl+Shift+Esc) -> tab "Details"/"Chi tiết"
 #   2. Tìm tiến trình game (vd "Evony", "Game.exe", ...)
 #   3. Đọc cột "PID"
-GAME_PID = 39860
+GAME_PID = 7644
 
 
 # =======================================================
