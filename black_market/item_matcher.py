@@ -72,20 +72,22 @@ def match_items_in_panel(panel_b64: str) -> List[Dict]:
     # Build prompt
     prompt = f"""Analyze this Evony Black Market screenshot.
 
-CRITICAL: Compare the VISUAL APPEARANCE of each item template image (provided) with the icon in each market slot.
+CRITICAL: For EACH SLOT, compare the PRICE ICON (currency symbol next to price number) with each item template image.
 
-For each market slot (0-5, left-to-right, top-to-bottom):
-1. Look at the item icon in the slot
-2. Compare it visually with each provided item template image
-3. If the icon MATCHES any template visually (same appearance), note that item_name
-4. Read the price number and currency icon (gold coin = gold, diamond = gem, resource icon = resource)
-5. Check if it's purchasable (not grayed out/sold out)
+For each slot (0-5, left-to-right, top-to-bottom):
+1. Find the price section at bottom of slot
+2. Look at the CURRENCY ICON next to the price number
+3. Compare this icon visually with each provided item template image - check if they look the SAME
+4. If icon MATCHES a template image, record that item_name
+5. Read the price number
+6. Identify currency: gold coin = "gold", blue gem = "gem", ore/stone = "resource"
+7. Check if slot is purchasable (not grayed/locked)
 
-Return ONLY a JSON array with exactly 6 objects:
+Return ONLY JSON array with exactly 6 objects:
 [
   {{
     "slot_index": 0,
-    "item_name": "{item_names[0] if item_names else 'null'}" | null (only if visually matches),
+    "item_name": null,
     "price": 50000,
     "currency": "gold",
     "purchasable": true
@@ -93,7 +95,7 @@ Return ONLY a JSON array with exactly 6 objects:
   ...
 ]
 
-No other text, ONLY valid JSON."""
+ONLY JSON, no other text."""
 
     try:
         url = f"{GEMINI_API_BASE}/{GEMINI_MODEL}:generateContent"
