@@ -14,6 +14,13 @@ class Decision:
     reason: str
 
 
+def normalize_currency(currency: str) -> str:
+    """Normalize currency type for matching. E.g., 'resource:ore' -> 'resource'."""
+    if currency.startswith("resource:"):
+        return "resource"
+    return currency
+
+
 def evaluate_slot(
     matched_icon_id: Optional[str],
     matched_icon_name: Optional[str],
@@ -44,8 +51,11 @@ def evaluate_slot(
     if not purchasable:
         return Decision(buy=False, reason="slot_not_purchasable")
 
+    # Normalize currency for matching (e.g., 'resource:ore' -> 'resource')
+    normalized_currency = normalize_currency(currency)
+
     # Hard cap: never exceed session gem limit
-    if currency == "gem":
+    if normalized_currency == "gem":
         if session_gems_spent + price > config["max_gems_per_session"]:
             return Decision(
                 buy=False,
@@ -61,7 +71,7 @@ def evaluate_slot(
     if matched_icon_id and icon_rules and matched_icon_id in icon_rules:
         allowed = icon_rules[matched_icon_id]
         if allowed:  # Non-empty rule: enforce currency match
-            if currency not in allowed:
+            if normalized_currency not in allowed:
                 return Decision(
                     buy=False,
                     reason=f"icon_rule_currency_mismatch(icon={matched_icon_name}, currency={currency} not in {allowed})",
@@ -73,7 +83,7 @@ def evaluate_slot(
     if not config["general_rule_enabled"]:
         return Decision(buy=False, reason="general_rule_disabled")
 
-    if currency not in config["general_allowed_currencies"]:
+    if normalized_currency not in config["general_allowed_currencies"]:
         return Decision(
             buy=False,
             reason=f"general_rule_currency_not_allowed(currency={currency} not in {config['general_allowed_currencies']})",
