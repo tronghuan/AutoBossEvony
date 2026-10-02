@@ -1,6 +1,10 @@
+import pyautogui
+import time
+
+
 def show_cursor_position():
-    """In tọa độ con trỏ chuột hiện tại liên tục."""
-    print("📌 Di chuyển chuột để xem tọa độ. Nhấn Enter để dừng hiển thị...")
+    """In toa do con tro chuot hien tai lien tuc."""
+    print("[*] Di chuyen chuot de xem toa do. Nhan Enter de dung hien thi...")
     running = True
     try:
         while running:
@@ -9,21 +13,21 @@ def show_cursor_position():
             time.sleep(0.1)
     except KeyboardInterrupt:
         pass
-    print("\nĐã dừng.")
+    print("\nDa dung.")
 
 
 def list_game_processes():
     """
-    Liệt kê các tiến trình có thể là Evony/Game để lấy PID.
-    Dùng psutil để quét tên tiến trình chứa 'evony' hoặc 'game'.
+    Liet ke cac tien trinh co the la Evony/Game de lay PID.
+    Dung psutil de quet ten tien trinh chua 'evony' hoac 'game'.
     """
     try:
         import psutil
     except ImportError:
-        print("❌ Thiếu psutil. Chạy: uv pip install psutil")
+        print("[!] Thieu psutil. Chay: uv pip install psutil")
         return
 
-    print("🔍 Đang quét các tiến trình có tên chứa 'evony' hoặc 'game'...")
+    print("[*] Dang quet cac tien trinh co ten chua 'evony' hoac 'game'...")
     print("-" * 60)
     found = False
     for proc in psutil.process_iter(["pid", "name"]):
@@ -36,50 +40,50 @@ def list_game_processes():
             continue
 
     if not found:
-        print("❌ Không thấy tiến trình nào chứa 'evony'/\"game\".")
-        print("   Hãy mở Task Manager (Details) để tìm tên tiến trình chính xác, ")
-        print("   hoặc mở game rồi chạy lại chức năng này.")
+        print("[!] Khong thay tien trinh nao chua 'evony'/\"game\".")
+        print("   Hay mo Task Manager (Details) de tim ten tien trinh chinh xac, ")
+        print("   hoac mo game roi chay lai chuc nang nay.")
 
 
 def capture_region_to_file(x, y, w, h, filename):
-    """Cắt 1 vùng màn hình và lưu thành file ảnh png."""
+    """Cat 1 vung man hinh va luu thanh file anh png."""
     shot = pyautogui.screenshot(region=(x, y, w, h))
     shot.save(filename)
-    print(f"✅ Đã lưu ảnh: {filename} ({w}x{h}px)")
+    print(f"[OK] Da luu anh: {filename} ({w}x{h}px)")
 
 
 def main():
     print("=" * 50)
-    print("🐉 EVONY AUTO BOT - CÔNG CỤ HỖ TRỢ CHỤP ẢNH")
+    print("EVONY AUTO BOT - CONG CU HO TRO CHUP ANH")
     print("=" * 50)
-    print("Chọn chế độ:")
-    print("1. Xem vị trí con trỏ chuột (giúp tìm region)")
-    print("2. Cắt 1 vùng màn hình thành ảnh template")
-    print("3. 🔎 Liệt kê PID của tiến trình game (để điền GAME_PID)")
-    print("0. Thoát")
+    print("Chon che do:")
+    print("1. Xem vi tri con tro chuot (giup tim region)")
+    print("2. Cat 1 vung man hinh thanh anh template")
+    print("3. Liet ke PID cua tien trinh game (de dien GAME_PID)")
+    print("0. Thoat")
 
-    choice = input("Nhập lựa chọn: ").strip()
+    choice = input("Nhap lua chon: ").strip()
 
     if choice == "1":
         show_cursor_position()
     elif choice == "2":
-        print("Nhập tọa độ vùng cần cắt (tính từ góc trái trên).")
+        print("Nhap toa do vung can cat (tinh tu goc trai tren).")
         try:
             x = int(input("  X = "))
             y = int(input("  Y = "))
-            w = int(input("  Chiều rộng W = "))
-            h = int(input("  Chiều cao H = "))
-            name = input("  Tên file (vd search_button) = ").strip()
+            w = int(input("  Chieu rong W = "))
+            h = int(input("  Chieu cao H = "))
+            name = input("  Ten file (vd search_button) = ").strip()
             if not name:
                 name = "captured"
             filename = f"templates/{name}.png"
             capture_region_to_file(x, y, w, h, filename)
         except ValueError:
-            print("❌ Vui lòng nhập số hợp lệ.")
+            print("[!] Vui long nhap so hop le.")
     elif choice == "3":
         list_game_processes()
     else:
-        print("Thoát.")
+        print("Thoat.")
 
 
 if __name__ == "__main__":
