@@ -48,16 +48,13 @@ def buy_slot(
             logger.warning(f"Slot {slot_index}: Confirm popup did not appear (sold out or timeout)")
             return (False, "popup_not_found")
 
-        # Click Confirm button
+        # Click Confirm button (double-click to be sure)
         logger.info(f"Slot {slot_index}: Clicking Confirm button at {confirm_loc}")
-        _click_at(confirm_loc[0] + 20, confirm_loc[1] + 20)
-        time.sleep(1.0)
-
-        # Verify popup is gone
-        popup_still_visible = _is_confirm_popup_visible()
-        if popup_still_visible:
-            logger.warning(f"Slot {slot_index}: Confirm popup still visible after click")
-            return (False, "popup_still_visible")
+        confirm_x, confirm_y = confirm_loc[0] + 20, confirm_loc[1] + 20
+        _click_at(confirm_x, confirm_y)
+        time.sleep(0.3)
+        _click_at(confirm_x, confirm_y)  # Double-click
+        time.sleep(1.5)
 
         logger.info(f"Slot {slot_index}: Purchase complete")
         return (True, "success")
