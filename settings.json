@@ -8,5 +8,5 @@
   "max_gems_per_purchase": 0,
   "max_gems_per_session": 10000,
   "poll_interval_seconds": 300,
-  "dry_run": false
+  "dry_run": true
 }

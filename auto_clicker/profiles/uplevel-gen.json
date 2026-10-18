@@ -1,0 +1,54 @@
+{
+  "name": "uplevel-gen",
+  "repeat": 200,
+  "delay_between_rounds_ms": 15000,
+  "start_delay_s": 3.0,
+  "pick_countdown_s": 3.0,
+  "target_process": "evony.exe",
+  "minimize_on_run": false,
+  "failsafe": true,
+  "defaults": {
+    "button": "left",
+    "clicks": 1,
+    "click_interval_ms": 500,
+    "delay_ms": 1000
+  },
+  "actions": [
+    {
+      "x": 1290,
+      "y": 769,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 500,
+      "delay_ms": 1000,
+      "comment": "Vị trí 1"
+    },
+    {
+      "x": 1188,
+      "y": 569,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 500,
+      "delay_ms": 1000,
+      "comment": "Vị trí 2"
+    },
+    {
+      "x": 1274,
+      "y": 1047,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 500,
+      "delay_ms": 1000,
+      "comment": "Vị trí 3"
+    },
+    {
+      "x": 1443,
+      "y": 1284,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 500,
+      "delay_ms": 1000,
+      "comment": "Vị trí 4"
+    }
+  ]
+}

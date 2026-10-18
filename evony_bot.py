@@ -5,6 +5,7 @@ Main bot logic cho Evony Auto Bot.
 Triển khai workflow săn boss hoàn chỉnh theo spec.
 """
 
+import os
 import time
 import logging
 import pyautogui
@@ -37,13 +38,22 @@ class EvonyAutoBot:
         pyautogui.PAUSE = config.UI_CLICK_DELAY
 
         # --- Nạp danh sách tọa độ boss ---
-        # Tự động đọc từ file bosses.txt (nếu có) mỗi lần chạy.
-        # Nếu không có file -> fallback về config.COORDINATES_LIST.
+        # Lấy từ config.COORDINATES_LIST (cập nhật bằng fetch_bosses_chrome.py).
         self.coordinates_list = coord_loader.load_coordinates()
         self.current_index = 0
         self.running = True
         # Thời gian hành quân 1 chiều (giây) - đọc từ nút "Hành quân" ở bước 11
         self.march_time_oneway = None
+
+        # --- Multi-march: mỗi preset = 1 đạo quân, lưu thời điểm đạo quân về ---
+        presets = [p for p in getattr(config, "PRESET_TEMPLATES", [config.PRESET_SELECT])
+                   if os.path.isfile(p)] or [config.PRESET_SELECT]
+        self.presets = presets[:max(1, getattr(config, "MAX_MARCHES", 1))]
+        self.multi_march = len(self.presets) > 1
+        self.preset_busy_until = {p: 0.0 for p in self.presets}
+        self.current_preset = self.presets[0]
+        logger.info(f"Số đạo quân đi cùng lúc: {len(self.presets)} "
+                    f"({', '.join(os.path.basename(p) for p in self.presets)})")
 
         # --- Xác định cửa sổ game (theo PID hoặc fullscreen) ---
         # Kiểm tra xem module window có sẵn trên hệ thống không
@@ -437,19 +447,25 @@ class EvonyAutoBot:
     # -- BƯỚC 10: Chọn Preset I --
     def select_preset(self) -> bool:
         """
-        Bước 10: bấm thẻ Preset I (đội hình đã lưu) trong màn hình Hành quân.
-        Dùng template Step10.
+        Bước 10: bấm thẻ preset (đội hình đã lưu) trong màn hình Hành quân.
+        Dùng self.current_preset (Step10 = Preset I; multi-march xoay vòng
+        theo config.PRESET_TEMPLATES).
         """
-        logger.info("Chọn Preset I...")
+        name = os.path.basename(self.current_preset)
+        logger.info(f"Chọn preset {name}...")
         region = self._client_region()
-        preset = self._find_with_retry(config.PRESET_SELECT, region,
-                                       "thẻ Preset I (Step10)")
+        preset = self._find_with_retry(self.current_preset, region,
+                                       f"thẻ preset ({name})")
         if not preset:
-            logger.error("Không tìm thấy Preset I (Step10).")
+            logger.error(f"Không tìm thấy thẻ preset ({name}).")
+            if self.multi_march:
+                # Có thể tướng của preset này còn bận -> tạm bỏ qua preset này
+                self.preset_busy_until[self.current_preset] = (
+                    time.time() + getattr(config, "PRESET_FAIL_COOLDOWN", 60))
             return False
-        self._click_at(preset[0], preset[1], "thẻ Preset I (Step10)")
+        self._click_at(preset[0], preset[1], f"thẻ preset ({name})")
         time.sleep(config.UI_CLICK_DELAY)
-        logger.info("Đã chọn Preset I.")
+        logger.info(f"Đã chọn preset {name}.")
         return True
 
     # -- BƯỚC 11: Bấm nút "Hành quân" --
@@ -726,36 +742,134 @@ class EvonyAutoBot:
     # ----------------------------------------------------------
     def run(self):
         """
-        Chạy vòng lặp săn boss cho toàn bộ danh sách tọa độ.
+        Vòng lặp chính: săn hết danh sách tọa độ hiện tại. Nếu bật
+        config.AUTO_REFRESH_BOSSES -> lấy danh sách mới từ evonai.app (bỏ các
+        tọa độ vừa săn), ghi vào config.COORDINATES_LIST rồi săn tiếp, lặp vô hạn
+        cho tới khi bot bị dừng.
         """
         logger.info("=" * 55)
         logger.info("🚀 EVONY AUTO BOT - SĂN BOSS")
         logger.info("=" * 55)
 
-        total_coords = len(self.coordinates_list)
-        logger.info(f"Tổng số tọa độ cần săn: {total_coords}")
+        auto_refresh = getattr(config, "AUTO_REFRESH_BOSSES", False)
+        round_no = 1
 
-        for index, (x, y) in enumerate(self.coordinates_list, start=1):
+        while self.running:
+            if self.coordinates_list:
+                logger.info(f"===== LƯỢT {round_no}: {len(self.coordinates_list)} tọa độ =====")
+                self._hunt_list(self.coordinates_list)
+                round_no += 1
+            if not (self.running and auto_refresh):
+                break
+            self.coordinates_list = self._refresh_coordinates(self.coordinates_list)
+
+        logger.info("\n" + "=" * 55)
+        logger.info("✅ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH SĂN BOSS")
+        logger.info("=" * 55)
+
+    def _refresh_coordinates(self, done_list):
+        """
+        Lấy danh sách boss mới từ Chrome, loại các tọa độ trong done_list.
+        Thử lại mỗi REFRESH_RETRY_SECONDS cho tới khi có tọa độ mới hoặc bot dừng.
+        """
+        import fetch_bosses_chrome as fbc   # import muộn: chỉ cần khi bật auto refresh
+
+        retry = getattr(config, "REFRESH_RETRY_SECONDS", 60)
+        while self.running:
+            logger.info("Hết danh sách -> lấy danh sách boss mới từ evonai.app...")
+            try:
+                coords = fbc.fetch_new_coords(
+                    exclude=done_list,
+                    port=getattr(config, "CHROME_DEBUG_PORT", 9222),
+                    reload=getattr(config, "REFRESH_RELOAD_PAGE", True),
+                )
+            except Exception as e:
+                logger.warning(f"Không lấy được danh sách boss từ Chrome: {e}")
+                coords = []
+
+            if coords:
+                config.COORDINATES_LIST = coords
+                logger.info(f"Có {len(coords)} tọa độ mới (đã bỏ {len(done_list)} "
+                            f"tọa độ cũ) -> đã ghi vào config.COORDINATES_LIST.")
+                return coords
+
+            logger.info(f"Chưa có boss mới -> chờ {retry}s rồi thử lại.")
+            deadline = time.time() + retry
+            try:
+                while self.running and time.time() < deadline:
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                self.running = False
+        return []
+
+    def _mark_preset_busy(self, preset):
+        """Đạo quân của preset bận tới khi về: 2*T + thời gian đánh + buffer."""
+        T = self.march_time_oneway
+        if T:
+            busy = 2 * T + config.BATTLE_DURATION + getattr(config, "MARCH_WAIT_BUFFER", 5)
+        else:
+            busy = getattr(config, "MARCH_DEFAULT_ROUNDTRIP", 300)
+            logger.warning(f"Không có thời gian hành quân -> giả định đạo quân bận {busy}s.")
+        self.preset_busy_until[preset] = time.time() + busy
+        self.march_time_oneway = None   # không dùng lại T cho boss khác
+        free = sum(t <= time.time() for t in self.preset_busy_until.values())
+        logger.info(f"Đạo quân {os.path.basename(preset)} bận ~{busy}s. "
+                    f"Còn {free}/{len(self.presets)} đạo rảnh.")
+
+    def _wait_free_preset(self):
+        """Chờ tới khi có preset (đạo quân) rảnh; trả về preset đó, None nếu bot dừng."""
+        logged = False
+        try:
+            while self.running:
+                now = time.time()
+                free = [p for p in self.presets if self.preset_busy_until[p] <= now]
+                if free:
+                    return free[0]
+                if not logged:
+                    wait = min(self.preset_busy_until.values()) - now
+                    logger.info(f"Cả {len(self.presets)} đạo quân đang bận -> "
+                                f"chờ ~{int(wait)}s cho đạo đầu tiên về...")
+                    logged = True
+                time.sleep(1)
+        except KeyboardInterrupt:
+            self.running = False
+        return None
+
+    def _hunt_list(self, coordinates_list):
+        """Săn lần lượt từng tọa độ trong danh sách (dừng giữa chừng nếu bot bị dừng)."""
+        total_coords = len(coordinates_list)
+
+        for index, (x, y) in enumerate(coordinates_list, start=1):
             if not self.running:
                 logger.info("Bot đã bị dừng theo yêu cầu.")
                 break
 
             logger.info(f"\n--- [{index}/{total_coords}] Xử lý tọa độ ({x}, {y}) ---")
 
-            # (Giữ nguyên) TRƯỚC KHI tấn công boss này: chắc chắn bản đồ không còn
-            # đường hành quân từ các lượt trước. Nếu còn Step14 -> chưa tấn công,
+            if self.multi_march:
+                # Nhiều đạo quân: chỉ cần chờ có 1 preset (đạo quân) rảnh.
+                # Không chờ bản đồ sạch vì các đạo khác vẫn đang hành quân.
+                preset = self._wait_free_preset()
+                if preset is None:
+                    break
+                self.current_preset = preset
+            # (Giữ nguyên) 1 đạo quân: TRƯỚC KHI tấn công boss này, chắc chắn bản
+            # đồ không còn đường hành quân (Step14) từ lượt trước. Nếu còn ->
             # kiểm tra lại mỗi MARCH_CHECK_INTERVAL (5s) cho tới khi ảnh biến mất.
-            if not self.wait_until_map_clear():
+            elif not self.wait_until_map_clear():
                 logger.warning(f"Bị dừng khi chờ bản đồ sạch cho tọa độ ({x}, {y}).")
                 break
 
             # Chạy luồng săn boss (nhập tọa độ -> tìm/đánh boss -> xuất quân)
             boss_ok = self.hunt_boss(x, y)
 
-            # Nếu xuất quân thành công -> SAU khi hoàn tất bước 12, chờ quân về
-            # theo logic mới: đọc thời gian 1 chiều T (từ nút Hành quân), chờ hết
-            # 2 chiều đi+về rồi check Step14 để xác nhận bản đồ sạch.
-            if boss_ok:
+            if boss_ok and self.multi_march:
+                # Đánh dấu đạo quân bận tới lúc về, rồi đi boss tiếp ngay
+                self._mark_preset_busy(self.current_preset)
+            # 1 đạo quân: SAU khi hoàn tất bước 12, chờ quân về: đọc thời gian
+            # 1 chiều T (từ nút Hành quân), chờ hết 2 chiều đi+về rồi check
+            # Step14 để xác nhận bản đồ sạch.
+            elif boss_ok:
                 if not self.wait_after_march():
                     logger.warning(f"Bị dừng khi chờ quân về ở tọa độ ({x}, {y}).")
                     break
@@ -773,10 +887,6 @@ class EvonyAutoBot:
                                f"Vẫn tiếp tục sang tọa độ tiếp theo.")
 
             logger.info(f"Hoàn thành tọa độ ({x}, {y}).")
-
-        logger.info("\n" + "=" * 55)
-        logger.info("✅ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH SĂN BOSS")
-        logger.info("=" * 55)
 
 
 # ============================

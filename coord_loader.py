@@ -1,11 +1,11 @@
 """
 coord_loader.py
 ================
-Đọc danh sách tọa độ boss từ file text (mặc định bosses.txt) mỗi lần chạy.
+Nạp danh sách tọa độ boss cho bot.
 
-Người dùng chỉ cần paste danh sách boss (copy từ game) vào file bosses.txt,
-bot sẽ tự động nạp & chuyển thành danh sách (x, y) để săn lần lượt.
-Nếu không tìm thấy file hoặc parse không ra, sẽ fallback về config.COORDINATES_LIST.
+Mặc định bot dùng config.COORDINATES_LIST (cập nhật tự động bằng
+fetch_bosses_chrome.py), không đọc bosses.txt nữa.
+Vẫn có thể đọc từ file text bằng load_coordinates("đường_dẫn_file").
 """
 
 import os
@@ -51,16 +51,26 @@ def parse_coordinates(text):
 
 def load_coordinates(input_file=None):
     """
-    Đọc & parse tọa độ boss từ file text.
+    Lấy danh sách tọa độ boss.
+
+    Mặc định (input_file=None): dùng config.COORDINATES_LIST
+    (được fetch_bosses_chrome.py cập nhật), KHÔNG đọc bosses.txt.
 
     Args:
-        input_file: Đường dẫn file text (mặc định bosses.txt cạnh script này).
+        input_file: Nếu truyền đường dẫn file text -> đọc & parse từ file đó.
 
     Returns:
-        list[(x, y)] danh sách tọa độ. Nếu không đọc được, trả về
+        list[(x, y)] danh sách tọa độ. Nếu đọc file thất bại, trả về
         config.COORDINATES_LIST (fallback).
     """
-    path = input_file or DEFAULT_INPUT_FILE
+    if input_file is None:
+        logger.info(
+            f"Đã nạp {len(config.COORDINATES_LIST)} tọa độ boss từ "
+            "config.COORDINATES_LIST"
+        )
+        return list(config.COORDINATES_LIST)
+
+    path = input_file
 
     try:
         text = None

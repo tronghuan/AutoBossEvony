@@ -73,6 +73,30 @@ MARCH_SCREEN = os.path.join(TEMPLATES_DIR, "Step9.png")
 # BƯỚC 10: Thẻ Preset I (chọn đội hình đã lưu)
 PRESET_SELECT = os.path.join(TEMPLATES_DIR, "Step10.png")
 
+# =======================================================
+# ĐI NHIỀU ĐẠO QUÂN CÙNG LÚC (MULTI-MARCH)
+# =======================================================
+# Số đạo quân tối đa đi cùng lúc (theo số slot hành quân trong game).
+MAX_MARCHES = 6
+# Ảnh thẻ preset dùng cho TỪNG đạo quân - mỗi preset PHẢI có tướng KHÁC NHAU
+# (tướng đang đi đánh thì không xuất quân lại được).
+# 📌 Chụp icon thẻ Preset II..VI trong màn hình Hành quân (giống Step10.png
+# là thẻ "I") và lưu đúng tên bên dưới. File nào chưa có sẽ được bỏ qua.
+# Số đạo đi cùng lúc thực tế = min(MAX_MARCHES, số ảnh preset tồn tại).
+# Chỉ có 1 preset -> bot chạy kiểu cũ (chờ quân về rồi mới đánh boss tiếp).
+PRESET_TEMPLATES = [
+    PRESET_SELECT,                                  # Preset I
+    os.path.join(TEMPLATES_DIR, "Preset2.png"),     # Preset II
+    os.path.join(TEMPLATES_DIR, "Preset3.png"),     # Preset III
+    os.path.join(TEMPLATES_DIR, "Preset4.png"),     # Preset IV
+    os.path.join(TEMPLATES_DIR, "Preset5.png"),     # Preset V
+    os.path.join(TEMPLATES_DIR, "Preset6.png"),     # Preset VI
+]
+# Không đọc được thời gian hành quân -> giả định 1 lượt đi + về mất bao lâu (giây)
+MARCH_DEFAULT_ROUNDTRIP = 300
+# Không chọn được preset (vd tướng còn bận) -> tạm bỏ qua preset đó bao lâu (giây)
+PRESET_FAIL_COOLDOWN = 60
+
 # BƯỚC 11: Nút "Hành quân" (xuất quân cuối cùng)
 MARCH_BUTTON = os.path.join(TEMPLATES_DIR, "Step11.png")
 
@@ -173,6 +197,18 @@ COORDINATES_LIST = [
     (838, 335),
     (314, 805),
 ]
+
+# Tự động lấy danh sách boss MỚI khi săn hết COORDINATES_LIST:
+#   bot đọc lại tab https://evonai.app/dashboard trong Chrome (qua cổng
+#   remote debugging), bỏ các tọa độ vừa săn, ghi danh sách mới vào
+#   COORDINATES_LIST ở trên rồi săn tiếp - chạy liên tục không cần tắt bot.
+# Chrome phải mở với --remote-debugging-port=CHROME_DEBUG_PORT (xem fetch_bosses_chrome.py)
+AUTO_REFRESH_BOSSES = True
+CHROME_DEBUG_PORT = 9222
+# Tải lại (F5) trang dashboard trước khi đọc để có dữ liệu mới nhất
+REFRESH_RELOAD_PAGE = True
+# Nếu không có boss mới / không đọc được Chrome -> chờ bao nhiêu giây rồi thử lại
+REFRESH_RETRY_SECONDS = 60
 
 
 # =======================================================
