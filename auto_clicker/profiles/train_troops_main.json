@@ -1,0 +1,45 @@
+{
+  "name": "train_troops_main",
+  "repeat": 1,
+  "delay_between_rounds_ms": 0,
+  "start_delay_s": 3.0,
+  "pick_countdown_s": 3.0,
+  "target_process": "",
+  "minimize_on_run": true,
+  "failsafe": true,
+  "defaults": {
+    "button": "left",
+    "clicks": 1,
+    "click_interval_ms": 100,
+    "delay_ms": 1000
+  },
+  "actions": [
+    {
+      "x": -858,
+      "y": 1179,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 100,
+      "delay_ms": 1000,
+      "comment": "Vị trí 1"
+    },
+    {
+      "x": -858,
+      "y": 1178,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 100,
+      "delay_ms": 1000,
+      "comment": "Vị trí 2"
+    },
+    {
+      "x": -1086,
+      "y": 1196,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 100,
+      "delay_ms": 1000,
+      "comment": "Vị trí 3"
+    }
+  ]
+}

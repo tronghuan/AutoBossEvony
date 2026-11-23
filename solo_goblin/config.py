@@ -110,14 +110,10 @@ MARCH_CHECK_INTERVAL = 5      # đủ đường -> chờ bao lâu rồi xem lạ
 # Hết danh sách -> bot đọc lại tab https://evonai.app/dashboard trong Chrome
 # (Chrome mở với --remote-debugging-port=CHROME_DEBUG_PORT), bỏ các tọa độ vừa
 # săn, ghi danh sách mới vào COORDINATES_LIST rồi săn tiếp.
-# Danh sách rỗng lúc khởi động -> bot lấy danh sách ngay từ đầu.
+# Mỗi lần khởi động bot luôn lấy danh sách mới, không dùng danh sách cũ bên dưới
+# (danh sách này chỉ dùng khi AUTO_REFRESH_BOSSES = False).
 COORDINATES_LIST = [
-    (931, 782),
-    (161, 452),
-    (657, 1075),
-    (99, 265),
-    (1069, 159),
-    (11, 886),
+    (201, 605),
 ]
 
 AUTO_REFRESH_BOSSES = True

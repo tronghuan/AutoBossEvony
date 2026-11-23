@@ -48,6 +48,25 @@ BACK_CONFIDENCE = 0.85
 JOIN_MIN_SATURATION = 80
 
 # =======================================================
+# CHỈ THAM GIA RALLY CỦA NGƯỜI ĐƯỢC CHỌN
+# =======================================================
+# Bật/tắt kiểm tra người tổ chức. Chỉ dùng lúc SvS -> mặc định TẮT (tham gia mọi rally).
+# Không cần sửa ở đây: chạy kèm --svs để bật, --no-svs để tắt cho lần chạy đó.
+CHECK_RALLIER = False
+# Khi bật: mỗi ảnh trong ralliers/ = avatar + tên 1 người tổ chức rally (chụp góc
+# trên-trái thẻ rally, vd. Kenvin.png). Chỉ tham gia rally có người tổ chức khớp 1
+# ảnh trong thư mục; rally của người khác (vd. rally giấu quân lúc SvS) bị bỏ qua.
+# Thư mục trống / không có -> vẫn tham gia mọi rally.
+RALLIERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ralliers")
+RALLIER_CONFIDENCE = 0.80
+# Vùng player (avatar + tên người tổ chức) của 1 thẻ, tính từ tâm nút "Tham gia"
+# của thẻ đó: (trái, trên, phải, dưới) pixel ở TEMPLATE_SCALE = 1.0. Bot cắt
+# vùng này rồi so với từng ảnh trong ralliers/.
+# Đo trên thẻ SvS: nút (333,198), player chiếm x 4..138, y 32..130 -> lệch
+# x -329..-195, y -166..-68; nới rộng thêm ~15-20px mỗi phía.
+RALLIER_REGION = (-350, -190, -170, -45)
+
+# =======================================================
 # MỞ LẠI MÀN CHIẾN TRANH KHI BỊ MẤT
 # =======================================================
 # Màn "Chiến Tranh Quái Vật" bị đóng (bấm nhầm...) thì game hiện icon chiến

@@ -32,7 +32,8 @@ def load_template(path, scale=1.0):
     """Đọc template (ảnh xám), phóng theo scale. None nếu không đọc được."""
     if not os.path.exists(path):
         return None
-    tpl = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    # imdecode thay cho imread: đọc được cả tên file có dấu (tên người chơi)
+    tpl = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
     if tpl is None:
         logger.error(f"Không thể đọc template: {path}")
         return None

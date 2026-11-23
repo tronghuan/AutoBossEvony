@@ -9,6 +9,8 @@ cửa sổ kế tiếp. Mỗi cửa sổ phải đang mở sẵn màn "Chiến T
 
 Ở mỗi cửa sổ, bot xem danh sách:
   - thấy nút xanh "Tham gia" -> nhấn -> nhấn "Hành quân" -> game tự về danh sách
+  - mặc định tham gia MỌI rally. Chạy kèm --svs (dùng lúc SvS) -> chỉ nhấn
+    "Tham gia" của rally do người có ảnh trong ralliers/ tổ chức
   - nhấn "Tham gia" mà game không mở màn chọn quân -> full đường hành quân
     -> sang cửa sổ khác, FULL_WAIT giây sau mới quay lại cửa sổ này
   - phần đang thấy hết nút "Tham gia" -> cuộn xuống tìm tiếp; tới cuối danh
@@ -19,6 +21,8 @@ Chạy (trong thư mục join_rallies):
     uv run python join_rallies.py --check        # kiểm tra (không click): cửa sổ game,
                                                  # độ khớp ảnh mẫu, số rally thấy được
     uv run python join_rallies.py --test-scroll  # thử cuộn danh sách xuống rồi lên
+    uv run python join_rallies.py --svs          # SvS: chỉ vào rally của người trong ralliers/
+    uv run python join_rallies.py --check --svs  # kiểm tra cả việc nhận diện người tổ chức
 Các lệnh đều CHỜ: mở game ở màn "Chiến Tranh Quái Vật", nhấn F4 (config.HOTKEY_NAME)
 -> bíp -> bắt đầu. Nhấn F4 lần nữa -> bíp -> dừng.
 """
@@ -133,6 +137,37 @@ def scan_list(screen):
     return joins, joined
 
 
+def load_ralliers():
+    """{tên: đường dẫn ảnh} các người tổ chức trong ralliers/. Rỗng = không lọc."""
+    if not os.path.isdir(config.RALLIERS_DIR):
+        return {}
+    return {os.path.splitext(f)[0]: os.path.join(config.RALLIERS_DIR, f)
+            for f in sorted(os.listdir(config.RALLIERS_DIR))
+            if f.lower().endswith((".png", ".jpg", ".jpeg", ".bmp"))}
+
+
+def player_crop(screen, button):
+    """Cắt vùng player (avatar + tên người tổ chức) của thẻ có nút "Tham gia" tại button."""
+    bx, by = button
+    left, top, right, bottom = (int(v * config.TEMPLATE_SCALE) for v in config.RALLIER_REGION)
+    h, w = screen.shape[:2]
+    return screen[max(0, by + top):min(h, by + bottom), max(0, bx + left):min(w, bx + right)]
+
+
+def identify_rallier(screen, button, ralliers):
+    """
+    So vùng player của thẻ với từng ảnh trong ralliers/.
+    Trả về (tên khớp | None, tên giống nhất, độ khớp cao nhất).
+    """
+    crop = player_crop(screen, button)
+    best_name, best = None, 0.0
+    for name, path in ralliers.items():
+        score, _ = img_proc.match_template(crop, path)
+        if score > best:
+            best_name, best = name, score
+    return (best_name if best >= config.RALLIER_CONFIDENCE else None), best_name, best
+
+
 class Account:
     """Trạng thái riêng của 1 cửa sổ game (1 tài khoản / 1 PID)."""
 
@@ -156,6 +191,15 @@ class RallyJoiner:
         self.game_window = None         # cửa sổ đang xử lý
         self.last_scroll_ratio = 0.0    # tỉ lệ điểm ảnh thay đổi ở lần cuộn gần nhất
         self.positions = PositionMemory(config.LEARN_CONFIRM_COUNT, config.LEARN_RECHECK_EVERY)
+        self.ralliers = load_ralliers() if config.CHECK_RALLIER else {}
+        if not config.CHECK_RALLIER:
+            logger.info("Kiểm tra người tổ chức: TẮT -> tham gia MỌI rally (bật cho SvS bằng --svs).")
+        elif self.ralliers:
+            logger.info(f"Kiểm tra người tổ chức: BẬT -> chỉ tham gia rally của: "
+                        f"{', '.join(self.ralliers)}")
+        else:
+            logger.warning("Kiểm tra người tổ chức: BẬT nhưng thư mục ralliers/ trống "
+                           "-> tham gia MỌI rally.")
 
         windows = window_locator.find_game_windows()
         if not windows:
@@ -369,8 +413,10 @@ class RallyJoiner:
     def process_current(self):
         """Tham gia hết rally có thể trên cửa sổ đang xử lý rồi trả về."""
         acc = self.acc
+        skipped = False     # đã thấy rally của người ngoài ralliers/ trong lượt này
         while True:
-            joins, joined = scan_list(self._screenshot())
+            screen = self._screenshot()
+            joins, joined = scan_list(screen)
 
             if not joins and not joined and acc.page == 0:
                 self._done('Không thấy rally nào (danh sách trống, hoặc game không ở màn '
@@ -381,19 +427,36 @@ class RallyJoiner:
                            f"{config.FULL_WAIT}s.", config.FULL_WAIT)
                 return
 
+            if self.ralliers:
+                cards = []
+                for p in joins:
+                    name, closest, score = identify_rallier(screen, p, self.ralliers)
+                    if name:
+                        cards.append((p, name))
+                    else:
+                        skipped = True
+                        logger.debug(f"  Bỏ qua rally {p}: giống {closest} nhất ({score:.2f})")
+            else:
+                cards = [(p, None) for p in joins]
+
             now = time.time()
-            todo = [p for p in joins if acc.failed_until.get(self._card_key(p), 0) <= now]
+            todo = [(p, name) for p, name in cards
+                    if acc.failed_until.get(self._card_key(p), 0) <= now]
             if not todo:
                 # Phần đang thấy không còn rally để vào -> cuộn xuống tìm tiếp
                 if acc.page < config.SCROLL_MAX_PAGES and self.scroll(down=True):
                     acc.page += 1
                     continue
-                self._done("Chưa có rally mới để tham gia.", config.POLL_INTERVAL)
+                self._done("Chưa có rally mới để tham gia"
+                           + (" (bỏ qua rally của người ngoài ralliers/)." if skipped else "."),
+                           config.POLL_INTERVAL)
                 return
 
             acc.last_status = None
-            logger.info(f"--- Thấy {len(todo)} rally chưa tham gia -> tham gia rally đầu tiên.")
-            result = self.join(todo[0])
+            pos, name = todo[0]
+            logger.info(f"--- Thấy {len(todo)} rally chưa tham gia -> tham gia rally đầu tiên"
+                        + (f" (của {name})." if name else "."))
+            result = self.join(pos)
             if result == JOINED:
                 acc.joined_total += 1
                 logger.info(f"✅ Đã tham gia rally (tổng lần chạy này: {acc.joined_total}).")
@@ -402,7 +465,7 @@ class RallyJoiner:
                            config.FULL_WAIT)
                 return
             else:
-                acc.failed_until[self._card_key(todo[0])] = time.time() + config.FAILED_SKIP_SECONDS
+                acc.failed_until[self._card_key(pos)] = time.time() + config.FAILED_SKIP_SECONDS
 
     def run(self):
         logger.info(f"Bắt đầu tự tham gia rally (mỗi tài khoản tối đa {config.MAX_MARCHES} đạo quân).")
@@ -476,6 +539,27 @@ def check_window(gw):
     joins, joined = scan_list(screen)
     print(f"Danh sách rally: {len(joins)} nút xanh \"Tham gia\" {joins}, "
           f"{joined} nút \"Đã tham gia\" (tối đa {config.MAX_MARCHES}).")
+
+    ralliers = load_ralliers() if config.CHECK_RALLIER else {}
+    if not config.CHECK_RALLIER:
+        print("Người tổ chức: kiểm tra TẮT -> tham gia MỌI rally "
+              "(chạy --check --svs để kiểm tra ảnh trong ralliers/).")
+    elif not ralliers:
+        print("Người tổ chức: kiểm tra BẬT nhưng ralliers/ trống -> tham gia MỌI rally.")
+    else:
+        print(f"Người tổ chức (ralliers/, cần khớp {config.RALLIER_CONFIDENCE}):")
+        for name, path in ralliers.items():
+            score, pos = img_proc.match_template(screen, path)
+            best = max((img_proc.match_template(screen, path, s / 100)[0], s / 100)
+                       for s in range(60, 155, 5))
+            print(f"  {name:20s} khớp {score:.2f} tại {pos} | tốt nhất {best[0]:.2f} ở scale {best[1]}")
+        for i, pos in enumerate(joins, 1):
+            name, closest, score = identify_rallier(screen, pos, ralliers)
+            crop_file = os.path.join(os.path.dirname(shot), f"check_player_{gw.pid}_{i}.png")
+            cv2.imwrite(crop_file, player_crop(screen, pos))
+            print(f"  Nút Tham gia {pos}: giống {closest} nhất ({score:.2f}) -> "
+                  + (f"của {name} -> THAM GIA" if name else "BỎ QUA")
+                  + f"  | vùng player đã cắt: {crop_file}")
     a, b = (config.SCROLL_FROM, config.SCROLL_TO)
     print(f"Cuộn ({config.SCROLL_METHOD}): từ {(int(a[0] * gw.width), int(a[1] * gw.height))} "
           f"tới {(int(b[0] * gw.width), int(b[1] * gw.height))} (tọa độ trong ảnh chụp)."
@@ -534,7 +618,13 @@ def main():
                     help="Chỉ kiểm tra các cửa sổ game, ảnh mẫu, danh sách rally (không click)")
     ap.add_argument("--test-scroll", action="store_true",
                     help="Thử cuộn danh sách rally xuống rồi lên ở từng cửa sổ game")
+    ap.add_argument("--svs", action=argparse.BooleanOptionalAction, default=None,
+                    help="Bật (--svs) / tắt (--no-svs) kiểm tra người tổ chức theo ảnh trong "
+                         f"ralliers/ - dùng lúc SvS. Không ghi -> theo config.CHECK_RALLIER "
+                         f"(hiện: {'bật' if config.CHECK_RALLIER else 'tắt'})")
     args = ap.parse_args()
+    if args.svs is not None:
+        config.CHECK_RALLIER = args.svs
 
     if args.check:
         return check() if wait_hotkey("KIỂM TRA") else 0

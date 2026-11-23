@@ -23,3 +23,7 @@ __pycache__/
 # IDE
 .vscode/
 .idea/
+
+# Email Manager - dữ liệu nhạy cảm (phòng khi copy vào repo)
+*.enc
+secret.key

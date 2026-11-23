@@ -56,7 +56,7 @@ logging.basicConfig(level=logging.INFO,
                     force=True)  # greet_clicker đã gọi basicConfig trước, phải ghi đè
 logger = logging.getLogger(__name__)
 
-EVONY_DIR = r"C:\Program Files (x86)\Evony"
+EVONY_DIR = r"D:\Program Files\Evony"
 EVONY_EXE = os.path.join(EVONY_DIR, "evony.exe")
 
 MARKET_IMAGE = os.path.join(PROJECT_DIR, "images", "Market.png")

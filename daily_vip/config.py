@@ -23,7 +23,7 @@ ENV_FILE = os.path.join(PROJECT_DIR, ".env")
 # =======================================================
 # GAME & TÀI KHOẢN
 # =======================================================
-EVONY_DIR = r"C:\Program Files (x86)\Evony"
+EVONY_DIR = r"D:\Program Files\TopGames\Evony\Game\398501"
 EVONY_EXE = os.path.join(EVONY_DIR, "evony.exe")
 GAME_PROCESS_NAME = "evony.exe"
 

@@ -428,6 +428,11 @@ class EvonyAutoBot:
         logger.info("🚀 EVONY AUTO BOT - SOLO GOBLIN")
         logger.info("=" * 55)
 
+        # Danh sách lưu trong config có thể đã cũ (boss biến mất sau vài giờ)
+        # -> luôn lấy danh sách mới; chưa lấy được thì chờ, không đánh theo list cũ.
+        if config.AUTO_REFRESH_BOSSES:
+            self.coordinates_list = self._refresh_coordinates([])
+
         round_no = 1
         while self.running:
             if self.coordinates_list:

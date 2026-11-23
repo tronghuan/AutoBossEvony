@@ -1,0 +1,54 @@
+{
+  "name": "chao-nguoi-dep",
+  "repeat": 10,
+  "delay_between_rounds_ms": 0,
+  "start_delay_s": 3.0,
+  "pick_countdown_s": 3.0,
+  "target_process": "",
+  "minimize_on_run": true,
+  "failsafe": true,
+  "defaults": {
+    "button": "left",
+    "clicks": 1,
+    "click_interval_ms": 100,
+    "delay_ms": 1000
+  },
+  "actions": [
+    {
+      "x": 1007,
+      "y": 1090,
+      "button": "left",
+      "clicks": 2,
+      "click_interval_ms": 100,
+      "delay_ms": 4000,
+      "comment": "Vị trí 2"
+    },
+    {
+      "x": 1263,
+      "y": 1128,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 100,
+      "delay_ms": 1000,
+      "comment": "Vị trí 1"
+    },
+    {
+      "x": 1302,
+      "y": 846,
+      "button": "left",
+      "clicks": 4,
+      "click_interval_ms": 100,
+      "delay_ms": 1000,
+      "comment": "Vị trí 3"
+    },
+    {
+      "x": 1302,
+      "y": 846,
+      "button": "left",
+      "clicks": 1,
+      "click_interval_ms": 100,
+      "delay_ms": 60000,
+      "comment": "Vị trí 3"
+    }
+  ]
+}
