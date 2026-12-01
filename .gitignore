@@ -27,3 +27,22 @@ __pycache__/
 # Email Manager - dữ liệu nhạy cảm (phòng khi copy vào repo)
 *.enc
 secret.key
+
+# Ảnh mẫu (template) dùng để nhận diện - ĐƯA lên git (ngoại lệ của *.png ở trên).
+# Ảnh chụp gỡ lỗi (check_*.png, logs/, debug_launch/, ảnh ở thư mục gốc) vẫn bỏ qua.
+!**/templates/**/*.png
+!templates/*.png
+!greet/*.png
+!solo_monsters/jump/*.png
+!join_rallies/ralliers/*.png
+!black_market/icons/*.png
+!black_market/items/**/*.png
+!black_market/backup-items/*.png
+
+# Dữ liệu sinh ra khi chạy solo_monsters (có tên user Windows / tài khoản)
+solo_monsters/bot_settings.json
+solo_monsters/attack_stats.jsonl
+solo_monsters/hunted_history.json
+solo_monsters/boss_list.json
+solo_monsters/boss_power.json
+solo_monsters/logs/
