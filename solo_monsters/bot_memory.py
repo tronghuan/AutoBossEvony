@@ -13,6 +13,9 @@ Những thứ bot cần NHỚ giữa các lần chạy (lưu file JSON cạnh sc
    màn hình). Cứ config.LEARN_RECHECK_EVERY lần lại kiểm tra bằng ảnh 1 lần.
    Vị trí lưu theo góc cửa sổ game + kích thước cửa sổ, nên di chuyển cửa sổ
    vẫn đúng; đổi kích thước cửa sổ -> học lại từ đầu.
+
+HuntHistory dùng CHUNG cho mọi tài khoản: boss đã có tài khoản bay tới thì các
+tài khoản khác không đi nữa.
 """
 
 import json

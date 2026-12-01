@@ -3,6 +3,7 @@ window_locator.py
 =================
 Tìm cửa sổ game Evony theo TÊN TIẾN TRÌNH (config.GAME_PROCESS_NAME), lấy vùng
 client (nội dung game, không gồm thanh tiêu đề) theo tọa độ màn hình ảo.
+Nhiều tài khoản: mỗi evony.exe chạy dưới 1 user Windows -> find_account_window().
 
 Tọa độ màn hình ảo: màn hình chính bắt đầu ở (0, 0); màn hình nằm bên trái
 màn hình chính có tọa độ X ÂM. Vì vậy game đặt ở màn hình laptop hay màn hình
@@ -71,13 +72,72 @@ def find_game_window():
     if not found:
         logger.error("Không thấy cửa sổ game (đang thu nhỏ?).")
         return None
+    return _window_info(max(found)[1])
 
-    hwnd = max(found)[1]
+
+def _window_info(hwnd):
     left, top = win32gui.ClientToScreen(hwnd, (0, 0))
     _, _, w, h = win32gui.GetClientRect(hwnd)
     monitor = win32api.GetMonitorInfo(
         win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))["Device"]
     return GameWindow(hwnd, win32gui.GetWindowText(hwnd), left, top, w, h, monitor)
+
+
+# ======================================================
+# NHIỀU TÀI KHOẢN: mỗi evony.exe chạy dưới 1 user Windows (quick_launch)
+# ======================================================
+def evony_processes():
+    """[(pid, username)] của mọi evony.exe, của bất kỳ user Windows nào.
+    Dùng WTS API vì psutil không đọc được chủ process của user khác."""
+    import win32security
+    import win32ts
+
+    name = config.GAME_PROCESS_NAME.lower()
+    result = []
+    for _session, pid, pname, sid in win32ts.WTSEnumerateProcesses(
+            win32ts.WTS_CURRENT_SERVER_HANDLE, 1, 0):
+        if (pname or "").lower() != name:
+            continue
+        try:
+            username = win32security.LookupAccountSid(None, sid)[0] if sid else ""
+        except win32security.error:
+            username = ""
+        result.append((pid, username))
+    return result
+
+
+def running_users():
+    """Tên user Windows (giữ hoa thường như gốc) đang mở game."""
+    return sorted({u for _pid, u in evony_processes() if u}, key=str.lower)
+
+
+def find_account_window(username):
+    """
+    GameWindow của game đang chạy dưới user Windows `username`, None nếu không có.
+    Cửa sổ đang thu nhỏ -> mở lại.
+    """
+    user = (username or "").lower()
+    pids = {pid for pid, u in evony_processes() if (u or "").lower() == user}
+    if not pids:
+        return None
+    best = []
+
+    def _cb(hwnd, _):
+        if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd):
+            return
+        if win32process.GetWindowThreadProcessId(hwnd)[1] in pids:
+            l, t, r, b = win32gui.GetWindowPlacement(hwnd)[4]   # đúng cả khi thu nhỏ
+            best.append(((r - l) * (b - t), hwnd))
+
+    win32gui.EnumWindows(_cb, None)
+    if not best:
+        return None
+    hwnd = max(best)[1]
+    if win32gui.IsIconic(hwnd):
+        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+        time.sleep(0.5)
+    _, _, w, h = win32gui.GetClientRect(hwnd)
+    return _window_info(hwnd) if w > 0 and h > 0 else None
 
 
 def activate_window(gw):

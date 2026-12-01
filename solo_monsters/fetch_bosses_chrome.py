@@ -15,13 +15,13 @@ YÊU CẦU: Chrome phải được mở với cổng remote debugging, ví dụ:
     Hoặc để script tự mở Chrome như trên:
         uv run python fetch_bosses_chrome.py --launch
 
-Cách dùng (bot tự gọi fetch_new_coords() khi hết danh sách, chạy tay khi cần):
-    uv run python fetch_bosses_chrome.py                 # in boss + ghi COORDINATES_LIST trong config.py
-    uv run python fetch_bosses_chrome.py --no-config     # chỉ in, không sửa config.py
+Cách dùng (bot tự gọi fetch_bosses(), chạy tay khi cần):
+    uv run python fetch_bosses_chrome.py                 # in boss + lưu boss_list.json
+    uv run python fetch_bosses_chrome.py --no-save       # chỉ in, không lưu
     uv run python fetch_bosses_chrome.py --dump-html page.html  # lưu HTML gốc (debug)
 
-Ghi đè COORDINATES_LIST trong config.py bằng tọa độ (X, Y) lấy được
-(bỏ tọa độ trùng, giữ nguyên thứ tự trên trang).
+boss_list.json lưu tên, level, tọa độ (bỏ tọa độ trùng, giữ thứ tự trên trang)
+kèm giờ lấy để bot biết danh sách đã cũ chưa.
 """
 
 import os
@@ -43,10 +43,11 @@ try:
 except Exception:
     pass
 
+import boss_list
+import config
+
 DEFAULT_PORT = 9222
 DASHBOARD_URL = "https://evonai.app/dashboard"
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(BASE_DIR, "config.py")
 CHROME_PROFILE_DIR = os.path.join(os.environ.get("LOCALAPPDATA", "."), "EvonAIChrome")
 CHROME_PATHS = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -55,8 +56,6 @@ CHROME_PATHS = [
 ]
 
 COORD_RE = re.compile(r"X\s*:\s*(\d+)\s*Y\s*:\s*(\d+)", re.IGNORECASE)
-# Khối "COORDINATES_LIST = [ ... ]" trong config.py (từ đầu dòng tới dấu ] đóng ở đầu dòng)
-CONFIG_LIST_RE = re.compile(r"^COORDINATES_LIST\s*=\s*\[.*?^\]", re.MULTILINE | re.DOTALL)
 
 
 # ============================
@@ -130,6 +129,52 @@ def get_tab_html(tab, wait_timeout=20):
             time.sleep(1)
         msg_id += 1
         return _evaluate(ws, msg_id, "document.documentElement.outerHTML")
+
+
+# Bộ lọc loại boss / level trên dashboard: mỗi dòng = 1 loại boss (tên trong
+# span.truncate, vd "Bayard Knight<span>(255)</span>"), các nút level button.lvpip
+# (chữ = level, data-on="true" = đang bật). Trang chỉ liệt kê boss của level đang bật.
+# JS đọc trạng thái; apply=true -> bấm 1 nút level đang lệch so với `wanted`.
+_FILTER_JS = r"""((wanted, apply) => {
+  const state = {};
+  let todo = null, mismatched = 0;
+  for (const pip of document.querySelectorAll('button.lvpip')) {
+    const row = pip.parentElement && pip.parentElement.parentElement;
+    const label = row && row.querySelector('span.truncate');
+    if (!label) continue;
+    const name = (label.childNodes[0] ? label.childNodes[0].textContent : label.innerText).trim();
+    const level = parseInt(pip.innerText.trim(), 10);
+    const on = pip.dataset.on === 'true';
+    state[name] = state[name] || [];
+    if (on) state[name].push(level);
+    if (wanted === null) continue;
+    const want = (wanted[name] || []).includes(level);
+    if (want !== on) { mismatched++; if (!todo) todo = pip; }
+  }
+  if (apply && todo) todo.click();
+  return {state: state, mismatched: mismatched};
+})(%s, %s)"""
+
+
+def dashboard_filter(port=DEFAULT_PORT, wanted=None, apply=False, max_clicks=300):
+    """
+    Bộ lọc level trên dashboard. wanted = {loại boss: [level]}.
+    apply=True -> bật đúng các level trong `wanted`, tắt level khác (bấm từng nút).
+    Returns: (số lần bấm, trạng thái {loại: [level đang bật]}, số level còn lệch).
+    """
+    tab = find_dashboard_tab(port)
+    if tab is None:
+        raise RuntimeError(f"Không thấy tab nào mở {DASHBOARD_URL}")
+    arg = json.dumps(wanted, ensure_ascii=False) if wanted is not None else "null"
+    clicks = 0
+    with connect(tab["webSocketDebuggerUrl"], max_size=None, open_timeout=5) as ws:
+        for msg_id in range(2, max_clicks + 3):
+            res = _evaluate(ws, msg_id, _FILTER_JS % (arg, "true" if apply else "false"))
+            if not apply or not res["mismatched"] or clicks >= max_clicks:
+                return clicks, res["state"], res["mismatched"]
+            clicks += 1
+            time.sleep(0.15)   # chờ trang cập nhật nút vừa bấm
+    return clicks, res["state"], res["mismatched"]
 
 
 def find_chrome():
@@ -224,43 +269,34 @@ def parse_bosses(html):
     return parser.bosses
 
 
-def unique_coords(bosses):
-    """Danh sách (x, y) không trùng, giữ nguyên thứ tự."""
-    return list(dict.fromkeys((b["x"], b["y"]) for b in bosses))
+def to_boss_list(raw_bosses):
+    """[{name, x, y}] -> [boss_list.Boss] (tách level), bỏ tọa độ trùng, giữ thứ tự."""
+    seen = set()
+    out = []
+    for b in raw_bosses:
+        boss = boss_list.from_dashboard(b["name"], b["x"], b["y"])
+        if boss.xy not in seen:
+            seen.add(boss.xy)
+            out.append(boss)
+    return out
 
 
-def save_to_config(coords, config_path=CONFIG_FILE):
-    """Ghi đè khối COORDINATES_LIST trong config.py bằng danh sách coords."""
-    with open(config_path, "r", encoding="utf-8", newline="") as f:
-        text = f.read()
-    nl = "\r\n" if "\r\n" in text else "\n"   # giữ nguyên kiểu xuống dòng của file
-    block = f"COORDINATES_LIST = [{nl}" + "".join(f"    ({x}, {y}),{nl}" for x, y in coords) + "]"
-    new_text, n = CONFIG_LIST_RE.subn(lambda _: block, text, count=1)
-    if n == 0:
-        raise ValueError(f"Không tìm thấy COORDINATES_LIST trong {config_path}")
-    with open(config_path, "w", encoding="utf-8", newline="") as f:
-        f.write(new_text)
-
-
-def fetch_new_coords(exclude=(), port=DEFAULT_PORT, save_config=True):
+def fetch_bosses(port=DEFAULT_PORT, save=False):
     """
-    Dùng cho bot: lấy danh sách boss mới từ tab dashboard, loại bỏ các tọa độ
-    trong `exclude` (danh sách vừa săn xong), rồi ghi vào COORDINATES_LIST.
+    Dùng cho bot: đọc toàn bộ danh sách boss đang hiện trên tab dashboard.
 
     Returns:
-        list[(x, y)] tọa độ mới (có thể rỗng).
+        list[boss_list.Boss] (có thể rỗng). save=True -> lưu boss_list.json.
     Raises:
         requests.RequestException / RuntimeError nếu không đọc được Chrome.
     """
     tab = find_dashboard_tab(port)
     if tab is None:
         raise RuntimeError(f"Không thấy tab nào mở {DASHBOARD_URL}")
-    bosses = parse_bosses(get_tab_html(tab))
-    excluded = set(exclude)
-    coords = [c for c in unique_coords(bosses) if c not in excluded]
-    if coords and save_config:
-        save_to_config(coords)
-    return coords
+    bosses = to_boss_list(parse_bosses(get_tab_html(tab)))
+    if save and bosses:
+        boss_list.save(bosses)
+    return bosses
 
 
 # ============================
@@ -272,8 +308,8 @@ def main():
     ap.add_argument("--launch", action="store_true",
                     help="Tự mở Chrome (profile riêng) với remote debugging nếu chưa chạy")
     ap.add_argument("--dump-html", metavar="FILE", help="Lưu toàn bộ HTML của tab ra file (để debug)")
-    ap.add_argument("--no-config", action="store_true",
-                    help="Không ghi COORDINATES_LIST vào config.py")
+    ap.add_argument("--no-save", action="store_true",
+                    help="Không lưu boss_list.json")
     args = ap.parse_args()
 
     try:
@@ -302,19 +338,18 @@ def main():
             f.write(html)
         print(f"Đã lưu HTML ({len(html)} ký tự) -> {args.dump_html}", file=sys.stderr)
 
-    bosses = parse_bosses(html)
+    bosses = to_boss_list(parse_bosses(html))
     if not bosses:
         print("[CẢNH BÁO] Không tìm thấy boss nào trong trang.", file=sys.stderr)
         return 1
 
     for b in bosses:
-        print(f"{b['name']} (xy: {b['x']} {b['y']})")
+        print(f"{b.label} X:{b.x} Y:{b.y}")
     print(f"Tổng: {len(bosses)} boss", file=sys.stderr)
 
-    if not args.no_config:
-        coords = unique_coords(bosses)
-        save_to_config(coords)
-        print(f"Đã ghi {len(coords)} tọa độ vào COORDINATES_LIST -> {CONFIG_FILE}", file=sys.stderr)
+    if not args.no_save:
+        boss_list.save(bosses)
+        print(f"Đã lưu {len(bosses)} boss -> {config.BOSS_LIST_FILE}", file=sys.stderr)
 
     return 0
 

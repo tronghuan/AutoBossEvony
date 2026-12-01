@@ -8,6 +8,8 @@ nào (laptop hay màn hình rời) cũng chụp được.
 """
 
 import logging
+import os
+from collections import namedtuple
 from functools import lru_cache
 
 import cv2
@@ -80,6 +82,86 @@ def count_template(screen_bgr, template_path, confidence):
         count += 1
         # xóa vùng quanh điểm vừa đếm để không đếm trùng
         res[max(0, my - h // 2):my + h // 2 + 1, max(0, mx - w // 2):mx + w // 2 + 1] = -1
+
+
+def _frange(lo, hi, step):
+    n = int(round((hi - lo) / step))
+    return [round(lo + i * step, 4) for i in range(n + 1)]
+
+
+def match_multiscale(gray, template_path, lo, hi, coarse=0.02, fine=0.0025, blur=1.0):
+    """
+    Tìm template ở nhiều tỉ lệ (vd nhãn boss: mỗi cửa sổ game zoom bản đồ khác nhau).
+    Dò thô từ lo -> hi (bước `coarse`) rồi dò mịn quanh chỗ tốt nhất (bước `fine`).
+    Làm mờ nhẹ cả 2 ảnh trước khi so: chữ game vẽ ở zoom khác không giống hệt ảnh
+    mẫu thu nhỏ (đo được: không mờ 0.82, mờ 1.0 -> 0.96; nhãn sai vẫn <= 0.74).
+
+    Returns: (độ khớp, góc trên-trái trong `gray`, tỉ lệ, template xám KHÔNG làm mờ ở tỉ lệ đó)
+    """
+    g = cv2.GaussianBlur(gray, (0, 0), blur) if blur else gray
+
+    def at(s):
+        tpl = load_template(template_path, s)
+        if tpl is None or tpl.shape[0] > g.shape[0] or tpl.shape[1] > g.shape[1]:
+            return (0.0, None, s, None)
+        t = cv2.GaussianBlur(tpl, (0, 0), blur) if blur else tpl
+        _, v, _, loc = cv2.minMaxLoc(cv2.matchTemplate(g, t, cv2.TM_CCOEFF_NORMED))
+        return (float(v), loc, s, tpl)
+
+    best = max((at(s) for s in _frange(lo, hi, coarse)), key=lambda r: r[0])
+    s0 = best[2]
+    around = _frange(max(lo, s0 - coarse), min(hi, s0 + coarse), fine)
+    return max([best] + [at(s) for s in around], key=lambda r: r[0])
+
+
+def badge_score(gray, tpl, loc, pad=3):
+    """
+    Độ khớp RIÊNG vòng số level (phần đầu bên trái của ảnh nhãn tên boss), đo
+    tại chỗ nhãn vừa tìm thấy (`loc` = góc trên-trái nhãn trong ảnh xám `gray`).
+    Nhãn cùng tên khác level vẫn khớp cả nhãn ~0.9 nhưng vòng số chỉ ~0.3-0.55.
+    """
+    h = tpl.shape[0]
+    bw = min(h + 4, tpl.shape[1])
+    x, y = loc
+    patch = gray[max(0, y - pad):y + h + pad, max(0, x - pad):x + bw + pad]
+    if patch.shape[0] < h or patch.shape[1] < bw:
+        return 0.0
+    return float(cv2.matchTemplate(patch, tpl[:, :bw], cv2.TM_CCOEFF_NORMED).max())
+
+
+# ok: là nhãn này; rival: (ảnh level khác cùng loại, điểm vòng số) khớp vòng số hơn, hoặc None
+LabelMatch = namedtuple("LabelMatch", "ok score badge scale loc tpl rival")
+
+
+def match_label(gray, label_path, lo, hi, siblings=(), label_conf=0.85, level_conf=0.80,
+                rival_margin=0.0):
+    """
+    Tìm nhãn boss (vòng số level + tên) trong ảnh xám `gray`:
+      1. cả nhãn khớp >= label_conf (dò tỉ lệ lo..hi),
+      2. riêng vòng số khớp >= level_conf,
+      3. không ảnh nhãn level KHÁC cùng loại (`siblings`) nào khớp vòng số hơn quá
+         rival_margin - mỗi ảnh được dò ở tỉ lệ đúng của nó, trong vùng nhỏ quanh nhãn.
+    Bước 3 cần vì vài chữ số rất giống nhau ở vòng số nhỏ (Người đá 3 và 5 khớp
+    chéo 0.80-0.82), và nhãn khác level có thể khớp nhầm ở tỉ lệ sai.
+    """
+    score, loc, scale, tpl = match_multiscale(gray, label_path, lo, hi)
+    if tpl is None:
+        return LabelMatch(False, 0.0, 0.0, scale, None, None, None)
+    badge = badge_score(gray, tpl, loc)
+    if score < label_conf or badge < level_conf:
+        return LabelMatch(False, score, badge, scale, loc, tpl, None)
+    h, w = tpl.shape
+    x0, y0 = max(0, loc[0] - w // 2), max(0, loc[1] - h)
+    patch = gray[y0:loc[1] + 2 * h, x0:loc[0] + w + w // 2]
+    for path in siblings:
+        _, s_loc, _, s_tpl = match_multiscale(patch, path, lo, hi)
+        if s_tpl is None:
+            continue
+        s_badge = badge_score(patch, s_tpl, s_loc)
+        if s_badge > badge + rival_margin:
+            return LabelMatch(False, score, badge, scale, loc, tpl,
+                              (os.path.basename(path), s_badge))
+    return LabelMatch(True, score, badge, scale, loc, tpl, None)
 
 
 def find_image_on_screen(template_path, region, confidence=0.85):
