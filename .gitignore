@@ -46,3 +46,7 @@ solo_monsters/hunted_history.json
 solo_monsters/boss_list.json
 solo_monsters/boss_power.json
 solo_monsters/logs/
+
+# Dữ liệu sinh ra khi chạy quay-tuong
+quay-tuong/state.json
+quay-tuong/logs/
