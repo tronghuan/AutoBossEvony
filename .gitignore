@@ -50,3 +50,8 @@ solo_monsters/logs/
 # Dữ liệu sinh ra khi chạy quay-tuong
 quay-tuong/state.json
 quay-tuong/logs/
+
+quay-tuong/settings.json
+quay-tuong/my_templates/
+quay-tuong/build/
+quay-tuong/dist/
