@@ -9,6 +9,15 @@ App có 2 tính năng "từ xa", **tách riêng, làm cái nào cũng được**
 
 Chưa điền gì trong `endpoints.py` thì app chạy bình thường, không gọi mạng.
 
+**Repo đã tạo sẵn:**
+
+| Repo | Quyền xem | Dùng cho |
+|---|---|---|
+| [tronghuan/quaytuong](https://github.com/tronghuan/quaytuong) | **công khai** | cấu hình đã ký, ảnh QR, hướng dẫn cập nhật thủ công, Releases (file zip) |
+| [tronghuan/quaytuong-stats](https://github.com/tronghuan/quaytuong-stats) | **riêng tư** | nhận thống kê hằng ngày từ Worker |
+
+Các link tới 2 repo này đã được điền sẵn trong `endpoints.py`, `wrangler.toml` và `remote_config.example.json`. Ở các bước dưới, `<user>/<repo>` chính là `tronghuan/quaytuong`.
+
 ---
 
 ## A. Cấu hình từ xa
@@ -80,7 +89,6 @@ Lần sau đổi nội dung thì: sửa `remote_config.json` → ký → upload 
 2. Chạy `build.bat`. Kết quả gồm:
    - `dist\QuayTuong-1.0.1.zip`
    - `dist\QuayTuong-1.0.1.update.json`: chứa mã SHA-256 và kích thước gói.
-   - Muốn link trong file này điền sẵn tên repo thì chạy lại `..\.venv\Scripts\python.exe release.py --repo <user>/<repo>`.
 3. Trên GitHub, vào repo phát hành → **Releases → Draft a new release**:
    - Tag `v1.0.1`.
    - Kéo file zip vào ô *Attach binaries*.

@@ -7,14 +7,14 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "quaytuong"
-database_id = "<DAN_DATABASE_ID_VAO_DAY>"   # in ra khi chạy: npx wrangler d1 create quaytuong
+database_id = "654ef1fe-b650-4343-899b-fbe39a842af7"
 
 [vars]
 # Repo GitHub RIÊNG TƯ nhận bản tổng hợp, dạng "user/ten-repo"
-GITHUB_REPO = "<user>/quaytuong-stats"
+GITHUB_REPO = "tronghuan/quaytuong-stats"
 GITHUB_BRANCH = "main"
 # Link raw của remote_config.signed.json trên GitHub (Worker làm bản dự phòng cho app)
-CONFIG_URL = "https://raw.githubusercontent.com/<user>/<repo-cau-hinh>/main/remote_config.signed.json"
+CONFIG_URL = "https://raw.githubusercontent.com/tronghuan/quaytuong/main/remote_config.signed.json"
 # Giữ sự kiện thô trong D1 bao nhiêu ngày
 RETENTION_DAYS = "180"
 

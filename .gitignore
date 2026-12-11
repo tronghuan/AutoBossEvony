@@ -67,3 +67,6 @@ quay-tuong/server/worker/package-lock.json
 quay-tuong/server/worker/package.json
 quay-tuong/_update/
 quay-tuong/update_status.json
+quay-tuong/server/qr_*
+quay-tuong/server/remote_config.signed.json
+quay-tuong/server/__pycache__/

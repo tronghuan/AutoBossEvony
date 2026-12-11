@@ -29,7 +29,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    repo = sys.argv[sys.argv.index("--repo") + 1] if "--repo" in sys.argv else "<user>/<repo>"
+    repo = sys.argv[sys.argv.index("--repo") + 1] if "--repo" in sys.argv else "tronghuan/quaytuong"
     name = f"QuayTuong-{APP_VERSION}.zip"
     out = os.path.join(DIST, name)
     if not os.path.isfile(os.path.join(APP, "QuayTuong.exe")):

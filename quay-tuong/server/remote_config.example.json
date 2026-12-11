@@ -4,9 +4,9 @@
   "update": {
     "latest_version": "1.0.0",
     "min_version": "",
-    "download_url": "https://github.com/<user>/<repo>/releases/latest",
-    "guide_url": "https://github.com/<user>/<repo-cau-hinh>/blob/main/huong_dan_cap_nhat.md",
-    "package_url": "https://github.com/<user>/<repo>/releases/download/v1.0.0/QuayTuong-1.0.0.zip",
+    "download_url": "https://github.com/tronghuan/quaytuong/releases/latest",
+    "guide_url": "https://github.com/tronghuan/quaytuong/blob/main/huong_dan_cap_nhat.md",
+    "package_url": "https://github.com/tronghuan/quaytuong/releases/download/v1.0.0/QuayTuong-1.0.0.zip",
     "package_sha256": "<lay tu dist/QuayTuong-x.y.z.update.json>",
     "package_size": 0,
     "notes": {"vi": "Sửa lỗi, chạy nhanh hơn.", "en": "Bug fixes, faster."}
@@ -50,7 +50,7 @@
       "account_number": "0123456789",
       "account_name": "NGUYEN VAN A",
       "note": {"vi": "Ung ho Quay Tuong", "en": "Quay Tuong donation"},
-      "qr_image": "https://raw.githubusercontent.com/<user>/<repo-cau-hinh>/main/qr_bank.png"
+      "qr_image": "https://raw.githubusercontent.com/tronghuan/quaytuong/main/qr_bank.png"
     },
     "momo": {
       "phone": "09xxxxxxxx",
