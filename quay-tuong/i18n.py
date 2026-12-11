@@ -175,6 +175,93 @@ T = {
     "tg_msg_stop": ("⏹ Bot dừng: {reason}\nLàm mới {refreshes} lần · ≈{gems} gem · bỏ qua {skipped} Historic",
                     "⏹ Bot stopped: {reason}\n{refreshes} refreshes · ≈{gems} gems · {skipped} Historic skipped"),
 
+    # ---------------------------------------------------------------- từ xa: cập nhật, quảng cáo, donate
+    "tab_donate": ("❤ Ủng hộ", "❤ Donate"),
+    "update_available": ("🔔 Có bản mới {v}", "🔔 New version {v}"),
+    "update_download": ("Mở trang tải về", "Open the download page"),
+    "update_forced": ("Phiên bản này đã cũ — hãy cập nhật lên {v} để tiếp tục dùng.",
+                      "This version is outdated — please update to {v} to keep using the app."),
+    # tự cập nhật
+    "upd_current": ("Bạn đang dùng bản {v}", "You are using version {v}"),
+    "upd_auto": ("⬇  Cập nhật tự động", "⬇  Update automatically"),
+    "upd_manual": ("Tải về thủ công", "Download manually"),
+    "upd_later": ("Để sau", "Later"),
+    "upd_open_guide": ("📖  Hướng dẫn cập nhật thủ công", "📖  Manual update guide"),
+    "upd_stop_bot_first": ("Hãy dừng bot trước khi cập nhật.", "Stop the bot before updating."),
+    "upd_downloading": ("Đang tải bản mới… {done} / {total} MB", "Downloading… {done} / {total} MB"),
+    "upd_restarting": ("Đã tải và kiểm tra xong. App sẽ tự đóng và mở lại sau khi cập nhật…",
+                       "Downloaded and verified. The app will close and reopen after updating…"),
+    "upd_applying": ("Đang cập nhật lên bản {v}", "Updating to version {v}"),
+    "upd_step_wait": ("Đang chờ app cũ đóng…", "Waiting for the old app to close…"),
+    "upd_step_backup": ("Đang cất bản cũ (để khôi phục nếu lỗi)…", "Backing up the old version…"),
+    "upd_step_copy": ("Đang chép bản mới…", "Copying the new version…"),
+    "upd_step_verify": ("Đang kiểm tra bản mới…", "Checking the new version…"),
+    "upd_step_start": ("Đang mở bản mới…", "Starting the new version…"),
+    "upd_step_rollback": ("Có lỗi — đang khôi phục bản cũ…", "Something failed — restoring the old version…"),
+    "upd_success": ("✅ Đã cập nhật thành công lên bản {v} (từ {old}).\nCài đặt và lịch sử của bạn được giữ nguyên.",
+                    "✅ Updated to version {v} (from {old}).\nYour settings and history were kept."),
+    "upd_failed_title": ("⚠ Cập nhật tự động không thành công", "⚠ Automatic update failed"),
+    "upd_rolled_back": ("App vẫn ở bản cũ và dùng bình thường. ", "The app is still on the old version and works normally. "),
+    "upd_manual_hint": ("Vui lòng cập nhật thủ công: bấm nút bên dưới để xem hướng dẫn và tải bản mới.",
+                        "Please update manually: press the button below for the guide and the download."),
+    "upd_rollback_failed": ("Không khôi phục được bản cũ trong thư mục:\n{dir}\n"
+                            "Hãy tải lại bản mới và giải nén đè vào thư mục này (cài đặt của bạn vẫn còn).",
+                            "Could not restore the old version in:\n{dir}\n"
+                            "Download the new version again and extract it over this folder (your settings are kept)."),
+    "upd_err_not_frozen": ("Đang chạy từ mã nguồn — tự cập nhật chỉ dùng cho bản QuayTuong.exe.",
+                           "Running from source — automatic update only works for QuayTuong.exe."),
+    "upd_err_no_package": ("Bản này chưa hỗ trợ tự cập nhật — hãy tải về thủ công.",
+                           "This release does not support automatic update — please download it manually."),
+    "upd_err_no_write": ("Không có quyền ghi vào thư mục app:\n{dir}\n(Ví dụ app đặt trong Program Files). "
+                         "Hãy chuyển thư mục app sang nơi khác như D:\\QuayTuong.",
+                         "No permission to write to the app folder:\n{dir}\n(e.g. inside Program Files). "
+                         "Move the app folder somewhere else such as D:\\QuayTuong."),
+    "upd_err_disk": ("Ổ đĩa không đủ chỗ trống (cần khoảng {detail}).", "Not enough disk space (about {detail} needed)."),
+    "upd_err_download": ("Tải bản mới thất bại (mạng chập chờn hoặc bị chặn).",
+                         "Downloading the new version failed (network problem or blocked)."),
+    "upd_err_cancelled": ("Đã huỷ cập nhật.", "Update cancelled."),
+    "upd_err_checksum": ("File tải về bị hỏng hoặc không đúng bản phát hành (mã kiểm tra không khớp) — đã huỷ để an toàn.",
+                         "The downloaded file is damaged or not the official release (checksum mismatch) — cancelled for safety."),
+    "upd_err_bad_package": ("Gói cập nhật không đúng cấu trúc.", "The update package is malformed."),
+    "upd_err_old_running": ("App cũ không đóng được để thay thế.", "The old app could not be closed."),
+    "upd_err_replace": ("Không thay được file của app (có thể phần mềm diệt virus đang khoá file).",
+                        "Could not replace the app files (an antivirus may be locking them)."),
+    "upd_err_selftest": ("Bản mới không qua được bước kiểm tra sau khi cài.",
+                         "The new version failed its post-install check."),
+    "upd_err_start": ("Bản mới không khởi động được (có thể bị phần mềm diệt virus chặn).",
+                      "The new version did not start (it may be blocked by an antivirus)."),
+    "upd_err_version": ("Sau khi cập nhật, phiên bản không đúng như mong đợi.",
+                        "After updating, the version is not the expected one."),
+    "ad_label": ("Quảng cáo", "Sponsored"),
+    "donate_intro": ("Tool miễn phí. Nếu thấy hữu ích, bạn có thể ủng hộ tác giả ❤",
+                     "This tool is free. If it helps you, consider supporting the author ❤"),
+    "donate_empty": ("Chưa có thông tin ủng hộ.", "No donation info yet."),
+    "donate_bank": ("Ngân hàng", "Bank"),
+    "account_number": ("Số tài khoản", "Account number"),
+    "account_name": ("Chủ tài khoản", "Account name"),
+    "transfer_note": ("Nội dung chuyển khoản", "Transfer note"),
+    "phone": ("Số điện thoại", "Phone"),
+    "copy": ("Chép", "Copy"),
+    "copied": ("Đã chép: {value}", "Copied: {value}"),
+    "donate_open_paypal": ("Mở PayPal", "Open PayPal"),
+
+    # ---------------------------------------------------------------- quyền riêng tư
+    "sec_privacy": ("Quyền riêng tư", "Privacy"),
+    "consent_title": ("Giúp cải thiện Quay Tướng", "Help improve the General Spinner"),
+    "consent_text": ("App có thể gửi THỐNG KÊ ẨN DANH về cách dùng: mã máy ngẫu nhiên, phiên bản app, Windows, "
+                     "độ phân giải màn hình, thời gian chạy, số lần làm mới, tướng gặp/tuyển, lỗi gặp phải.\n\n"
+                     "KHÔNG gửi: tên máy/người dùng, ảnh màn hình, tên nhân vật game, token Telegram.\n\n"
+                     "Bạn có thể tắt bất cứ lúc nào trong Cài đặt → Quyền riêng tư.",
+                     "The app can send ANONYMOUS usage statistics: a random install id, app version, Windows, "
+                     "screen resolution, run time, refresh counts, generals seen/recruited, errors.\n\n"
+                     "It does NOT send: computer/user names, screenshots, game character names, Telegram token.\n\n"
+                     "You can turn this off any time in Settings → Privacy."),
+    "consent_yes": ("Đồng ý", "Allow"),
+    "consent_no": ("Không", "No thanks"),
+    "telemetry_switch": ("Gửi thống kê ẩn danh", "Send anonymous statistics"),
+    "telemetry_off_build": ("Bản này chưa cấu hình nơi nhận thống kê — không gửi gì.",
+                            "This build has no statistics endpoint — nothing is sent."),
+
     # ---------------------------------------------------------------- nhật ký engine
     "log_start": ("Bắt đầu. Cần tuyển: {targets}", "Started. Targets: {targets}"),
     "log_refresh_found": ("Nút Làm mới ở {pos} (khớp {score:.2f}, tỉ lệ {scale:.0%})",

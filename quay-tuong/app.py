@@ -22,7 +22,10 @@ import customtkinter as ctk
 from PIL import Image
 
 import config_store as cs
+import endpoints
 import notifier
+import remote
+from app_remote import RemoteMixin
 from i18n import LANGUAGES, get_language, set_language, tr
 
 log = logging.getLogger("quay_tuong")
@@ -65,7 +68,7 @@ def fmt_duration(sec):
     return f"{sec // 3600:d}:{sec % 3600 // 60:02d}:{sec % 60:02d}"
 
 
-class App(ctk.CTk):
+class App(RemoteMixin, ctk.CTk):
     def __init__(self):
         super().__init__()
         setup_logging()
@@ -85,6 +88,7 @@ class App(ctk.CTk):
         self.logs = []              # [(level, key, text)]
         self.current_tab = None
         self._shown_running = False
+        self.init_remote()
 
         try:
             self.iconbitmap(os.path.join(cs.BUNDLE_DIR, "assets", "icon.ico"))
@@ -95,6 +99,7 @@ class App(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.build()
         self.after(100, self.poll)
+        self.start_remote()
 
     # ======================================================================= khung chính
     @property
@@ -114,6 +119,7 @@ class App(ctk.CTk):
         head = ctk.CTkFrame(self, corner_radius=0, fg_color=("gray85", "gray14"))
         head.pack(fill="x")
         ctk.CTkLabel(head, text="⚔  " + tr("app_title"), font=self.font(22, True)).pack(side="left", padx=18, pady=10)
+        self.build_header_extras(head)
         self.lang_btn = ctk.CTkSegmentedButton(head, values=list(LANGUAGES.values()), command=self.on_language)
         self.lang_btn.set(LANGUAGES[get_language()])
         self.lang_btn.pack(side="right", padx=(6, 18))
@@ -126,26 +132,32 @@ class App(ctk.CTk):
 
         self.tabs = ctk.CTkTabview(self, segmented_button_font=self.font(15, True))
         self.tabs.pack(fill="both", expand=True, padx=10, pady=(4, 10))
-        names = [tr("tab_run"), tr("tab_targets"), tr("tab_settings"), tr("tab_telegram")]
+        names = self.tab_names()
         for n in names:
             self.tabs.add(n)
         self.build_run(self.tabs.tab(names[0]))
         self.build_targets(self.tabs.tab(names[1]))
         self.build_settings(self.tabs.tab(names[2]))
         self.build_telegram(self.tabs.tab(names[3]))
+        self.build_donate(self.tabs.tab(names[4]))
         if self.current_tab is not None:
             idx = self.tab_index
             self.tabs.set(names[idx] if idx < len(names) else names[0])
+
+    @staticmethod
+    def tab_names():
+        return [tr("tab_run"), tr("tab_targets"), tr("tab_settings"), tr("tab_telegram"), tr("tab_donate")]
 
     @property
     def tab_index(self):
         return getattr(self, "_tab_index", 0)
 
     def on_language(self, value):
-        self._tab_index = [tr("tab_run"), tr("tab_targets"), tr("tab_settings"), tr("tab_telegram")].index(self.tabs.get())
+        self._tab_index = self.tab_names().index(self.tabs.get())
         lang = next(k for k, v in LANGUAGES.items() if v == value)
         self.settings["language"] = lang
         set_language(lang)
+        self.track("language", lang=lang)
         cs.save_settings(self.settings)
         self.build()
 
@@ -187,6 +199,7 @@ class App(ctk.CTk):
             v = ctk.CTkLabel(card, text="0", font=self.font(24, True))
             v.pack(pady=(0, 8))
             self.stat_vals[k] = v
+        self.build_ad(left, row=8, column=0, columnspan=2, sticky="ew", padx=14, pady=(12, 6))
 
         right = ctk.CTkFrame(tab, fg_color="transparent")
         right.grid(row=0, column=1, sticky="nsew")
@@ -377,6 +390,19 @@ class App(ctk.CTk):
         if self.running:
             self.engine.request_stop("stop_user")
             return
+        why = self.blocked_reason()
+        if why:
+            mb.showwarning(tr("app_title"), why)
+            up = self.remote.update_info()
+            if up and up["force"]:
+                self.open_update_dialog()
+            return
+        s = self.settings
+        self.track("run_start", targets=s["targets"], auto_buy=s["auto_buy"], burst=s["burst"],
+                   click_gap=s["click_gap"], gem_limit=s["gem_limit"], scale_setting=s.get("scale", 0),
+                   stop_keys=s["stop_keys"], sound=s["sound"]["enabled"], telegram=s["telegram"]["enabled"],
+                   extra_templates={k: len(v) for k, v in s["templates"].items() if v},
+                   recruited=self.st["recruited"])
         self.banner = None
         self.stats = {"refreshes": 0, "gems": 0, "skipped": 0, "elapsed": 0.0, "per": 0.0}
         self.engine = engine.Engine(self.settings, self.st, emit=lambda k, d: self.events.put((k, d)))
@@ -406,20 +432,28 @@ class App(ctk.CTk):
         elif kind == "stats":
             self.stats.update(data)
             self.render_stats()
+        elif kind == "remote":
+            self.handle_remote_update(data)
         elif kind == "log":
             self.add_log(data["level"], data.get("key", ""), data["text"])
         elif kind == "historic":
+            self.track("historic", name=data["name"], action=data["action"])
             self.render_history()
         elif kind == "recruited":
+            self.track("recruited", name=data["name"], count=data["count"], need=data["need"])
             self.notifier.on_event(kind, data)
             self.show_banner("banner_recruited", data, GREEN)
             self.render_progress()
             self.render_history()
         elif kind == "found":
+            self.track("found", name=data["name"])
             self.notifier.on_event(kind, data)
             self.show_banner("banner_found", data, GOLD)
             self.render_history()
         elif kind == "stopped":
+            self.track("run_end", reason=data["reason_key"], kind=data["kind"], refreshes=data["refreshes"],
+                       gems=data["gems"], skipped=data["skipped"], duration_s=round(self.stats.get("elapsed", 0)),
+                       per=round(self.stats.get("per", 0), 3), scale=data.get("scale"), window=data.get("window"))
             self.notifier.on_event(kind, data)
             self.status = ("status_stopped", {"reason": data["reason"]})
             self.after(50, self._after_stop, data)
@@ -437,6 +471,7 @@ class App(ctk.CTk):
 
     # ======================================================================= kiểm tra màn hình
     def on_check(self):
+        self.track("feature", name="check_screen")
         if self.running:
             mb.showinfo(tr("app_title"), tr("running_locked"))
             return
@@ -654,7 +689,8 @@ class App(ctk.CTk):
         ctk.CTkButton(b, text=tr("btn_test_stop_sound"), fg_color="gray40", hover_color="gray30",
                       command=lambda: notifier.play("stop")).pack(side="left", padx=8)
 
-        self.tpl_section = section(tr("sec_templates"), 2, 0, colspan=2)
+        self.build_privacy(section(tr("sec_privacy"), 2, 0, colspan=2))
+        self.tpl_section = section(tr("sec_templates"), 3, 0, colspan=2)
         self.render_templates()
 
     def render_templates(self):
@@ -688,6 +724,7 @@ class App(ctk.CTk):
                           command=lambda k=key: self.add_template(k)).pack(side="right", padx=10)
 
     def add_template(self, key):
+        self.track("feature", name="add_template", key=key)
         files = filedialog.askopenfilenames(parent=self, filetypes=[("Images", "*.png *.jpg *.jpeg *.bmp")])
         if not files:
             return
@@ -840,6 +877,7 @@ class App(ctk.CTk):
         self._tg_async(lambda: notifier.tg_detect_chat(token), done)
 
     def tg_test(self):
+        self.track("feature", name="telegram_test")
         token, chat = self.tg_token.get().strip(), self.tg_chat.get().strip()
         if not token:
             self.tg_msg.configure(text=tr("tg_need_token"), text_color=C_WARN)
@@ -868,13 +906,17 @@ class App(ctk.CTk):
         if self.running:
             self.engine.request_stop("stop_user")
             self.thread.join(timeout=3)
+        self.tele.app_close()
+        t = threading.Thread(target=lambda: self.tele.flush(timeout=3), daemon=True)
+        t.start()
+        t.join(timeout=4)
         self.destroy()
 
 
 def selftest():
     """QuayTuong.exe --selftest: kiểm tra gói (ảnh mẫu + OCR), ghi kết quả vào logs/selftest.txt."""
     cs.ensure_dirs()
-    lines = []
+    lines = [f"version: {endpoints.APP_VERSION}"]
     for key in cs.TEMPLATE_FILES:
         img = engine.read_image(cs.default_template(key))
         lines.append(f"{key}: {'OK ' + str(img.shape) if img is not None else 'MISSING'}")
@@ -883,11 +925,32 @@ def selftest():
         lines.append(f"ocr: {text!r}")
     except Exception as e:
         lines.append(f"ocr: ERROR {type(e).__name__}: {e}")
+    try:
+        import base64
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        k = Ed25519PrivateKey.generate()
+        pub = base64.b64encode(k.public_key().public_bytes(serialization.Encoding.Raw,
+                                                           serialization.PublicFormat.Raw)).decode()
+        p = {"x": "thử"}
+        doc = {"payload": p, "sig": base64.b64encode(k.sign(remote.canonical(p))).decode()}
+        bad = {"payload": {"x": "khác"}, "sig": doc["sig"]}
+        ok = remote.verify(doc, pub) == p and remote.verify(bad, pub) is None
+        lines.append(f"signature: {'OK' if ok else 'FAIL'}")
+    except Exception as e:
+        lines.append(f"signature: ERROR {type(e).__name__}: {e}")
+    lines.append(f"remote: config_urls={sum(1 for u in endpoints.CONFIG_URLS if u)} "
+                 f"public_key={'yes' if endpoints.CONFIG_PUBLIC_KEY else 'no'} "
+                 f"telemetry={'yes' if endpoints.TELEMETRY_URL else 'no'}")
     with open(os.path.join(cs.LOG_DIR, "selftest.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
 
 def main():
+    if "--apply-update" in sys.argv:          # bản mới đang thay thế bản cũ (xem updater.py)
+        import updater
+        updater.apply_main(sys.argv)
+        return
     if "--selftest" in sys.argv:
         selftest()
         return

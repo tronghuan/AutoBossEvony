@@ -55,3 +55,15 @@ quay-tuong/settings.json
 quay-tuong/my_templates/
 quay-tuong/build/
 quay-tuong/dist/
+quay-tuong/remote_cache.json
+quay-tuong/remote_cache/
+quay-tuong/telemetry_id.txt
+quay-tuong/telemetry_queue.jsonl
+quay-tuong/server/remote_config.json
+quay-tuong/server/worker/.wrangler/
+quay-tuong/server/worker/node_modules/
+quay-tuong/server/worker/.dev.vars
+quay-tuong/server/worker/package-lock.json
+quay-tuong/server/worker/package.json
+quay-tuong/_update/
+quay-tuong/update_status.json

@@ -1,0 +1,71 @@
+{
+  "_huong_dan": "Copy file này thành remote_config.json, sửa, rồi chạy sign_config.bat. Mục _huong_dan bị bỏ khi ký. Chữ có thể là chuỗi hoặc {\"vi\": ..., \"en\": ...}. Ảnh/link phải là https://. start/end dạng 2026-12-31 hoặc 2026-12-31T20:00 (giờ máy người dùng).",
+
+  "update": {
+    "latest_version": "1.0.0",
+    "min_version": "",
+    "download_url": "https://github.com/<user>/<repo>/releases/latest",
+    "guide_url": "https://github.com/<user>/<repo-cau-hinh>/blob/main/huong_dan_cap_nhat.md",
+    "package_url": "https://github.com/<user>/<repo>/releases/download/v1.0.0/QuayTuong-1.0.0.zip",
+    "package_sha256": "<lay tu dist/QuayTuong-x.y.z.update.json>",
+    "package_size": 0,
+    "notes": {"vi": "Sửa lỗi, chạy nhanh hơn.", "en": "Bug fixes, faster."}
+  },
+
+  "kill_switch": {
+    "enabled": false,
+    "message": {"vi": "Game vừa cập nhật, tool tạm khoá để tránh mất gem. Vui lòng chờ bản mới.",
+                "en": "The game just updated; the tool is paused to avoid wasting gems. Please wait for a new version."}
+  },
+
+  "popups": [
+    {
+      "id": "welcome-2026-12",
+      "show": "once",
+      "start": "2026-12-01",
+      "end": "2027-01-31",
+      "title": {"vi": "Chào mừng!", "en": "Welcome!"},
+      "text": {"vi": "Cảm ơn bạn đã dùng Quay Tướng. Tham gia nhóm để nhận bản mới nhất.",
+               "en": "Thanks for using the General Spinner. Join the group for updates."},
+      "image": "",
+      "button": {"text": {"vi": "Vào nhóm", "en": "Join"}, "url": "https://t.me/<nhom_cua_ban>"}
+    }
+  ],
+
+  "ads": [
+    {
+      "id": "ad-1",
+      "weight": 1,
+      "text": {"vi": "Nhận cày thuê Evony — liên hệ Zalo 09xx", "en": "Evony boosting service — contact us"},
+      "image": "",
+      "url": "https://example.com"
+    }
+  ],
+
+  "donate": {
+    "message": {"vi": "Tool miễn phí. Nếu thấy hữu ích, mời mình ly cà phê nhé ☕",
+                "en": "This tool is free. If it helps, buy me a coffee ☕"},
+    "bank": {
+      "bank_name": "Vietcombank",
+      "account_number": "0123456789",
+      "account_name": "NGUYEN VAN A",
+      "note": {"vi": "Ung ho Quay Tuong", "en": "Quay Tuong donation"},
+      "qr_image": "https://raw.githubusercontent.com/<user>/<repo-cau-hinh>/main/qr_bank.png"
+    },
+    "momo": {
+      "phone": "09xxxxxxxx",
+      "account_name": "NGUYEN VAN A",
+      "qr_image": ""
+    },
+    "paypal": {
+      "email": "you@example.com",
+      "url": "https://paypal.me/<ten_cua_ban>",
+      "qr_image": ""
+    }
+  },
+
+  "config_defaults": {
+    "click_gap": 0.5,
+    "burst": 10
+  }
+}

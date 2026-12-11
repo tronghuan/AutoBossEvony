@@ -1,7 +1,7 @@
 @echo off
 REM ============================================================
 REM  build.bat - dong goi Quay Tuong thanh thu muc dist\QuayTuong
-REM  (QuayTuong.exe + _internal) va file nen dist\QuayTuong.zip
+REM  (QuayTuong.exe + _internal) va file nen dist\QuayTuong-<phien ban>.zip
 REM  Chay: bam dup file nay (can .venv o thu muc goc repo).
 REM ============================================================
 cd /d "%~dp0"
@@ -34,9 +34,13 @@ REM Tra lai du lieu nguoi dung
 for %%F in (settings.json state.json) do if exist %KEEP%\%%F copy /y %KEEP%\%%F %APPDIR%\ >nul
 for %%D in (my_templates logs) do if exist %KEEP%\%%D xcopy /e /i /q /y %KEEP%\%%D %APPDIR%\%%D >nul
 
-REM File zip chi chua chuong trinh (khong kem settings/token/log cua ban)
-if exist dist\QuayTuong.zip del dist\QuayTuong.zip
-powershell -NoProfile -Command "Compress-Archive -Path dist\QuayTuong\QuayTuong.exe, dist\QuayTuong\_internal -DestinationPath dist\QuayTuong.zip"
+REM File zip chi chua chuong trinh (khong kem settings/token/log cua ban) + ma SHA-256 cho tu cap nhat
+%PY% release.py
+if errorlevel 1 (
+    echo [Loi] Nen goi that bai.
+    pause
+    exit /b 1
+)
 echo.
-echo Xong: dist\QuayTuong\QuayTuong.exe  va  dist\QuayTuong.zip
+echo Xong: dist\QuayTuong\QuayTuong.exe  va  dist\QuayTuong-*.zip  (+ file .update.json de dan vao remote_config.json)
 pause

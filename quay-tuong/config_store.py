@@ -59,6 +59,7 @@ DEFAULT_SETTINGS = {
     },
     "name_width": 330,
     "scale": 0.0,          # tỉ lệ giao diện game; 0 = tự dò
+    "telemetry": None,     # thống kê ẩn danh: None = chưa hỏi, True/False = người dùng chọn
     "stop_keys": ["F4", "F8"],
     "sound": {"enabled": True, "on_recruit": True, "on_stop": True},
     "telegram": {

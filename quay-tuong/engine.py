@@ -719,7 +719,8 @@ class Engine:
             log.exception("engine stop report")
         # luôn báo cho UI biết bot đã dừng
         self.emit("stopped", reason_key=reason, reason=text, kind=kind, refreshes=self.refreshes,
-                  gems=self.gems(), skipped=self.skipped, shot=shot)
+                  gems=self.gems(), skipped=self.skipped, shot=shot, scale=round(self.scale, 2),
+                  window=list(self.region[2:]) if self.region else None)
 
     # --- kiểm tra màn hình (không click)
     def check(self):

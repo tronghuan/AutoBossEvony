@@ -19,6 +19,7 @@ dependencies = [
     "fastapi>=0.100.0",
     "uvicorn[standard]>=0.24.0",
     "customtkinter>=6.0.0",
+    "cryptography>=47.0.0",
 ]
 
 [tool.uv]

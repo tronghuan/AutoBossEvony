@@ -1,0 +1,26 @@
+# Cloudflare Worker cho Quay Tướng: nhận thống kê + phát cấu hình + tổng hợp hằng ngày lên GitHub.
+# Xem ../HUONG_DAN.md
+name = "quaytuong"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quaytuong"
+database_id = "<DAN_DATABASE_ID_VAO_DAY>"   # in ra khi chạy: npx wrangler d1 create quaytuong
+
+[vars]
+# Repo GitHub RIÊNG TƯ nhận bản tổng hợp, dạng "user/ten-repo"
+GITHUB_REPO = "<user>/quaytuong-stats"
+GITHUB_BRANCH = "main"
+# Link raw của remote_config.signed.json trên GitHub (Worker làm bản dự phòng cho app)
+CONFIG_URL = "https://raw.githubusercontent.com/<user>/<repo-cau-hinh>/main/remote_config.signed.json"
+# Giữ sự kiện thô trong D1 bao nhiêu ngày
+RETENTION_DAYS = "180"
+
+# Secrets (KHÔNG ghi vào file này), đặt bằng lệnh:
+#   npx wrangler secret put GITHUB_TOKEN   -> token GitHub (fine-grained, chỉ quyền Contents: write cho repo thống kê)
+#   npx wrangler secret put ADMIN_TOKEN    -> chuỗi bí mật tuỳ ý, để tự chạy tổng hợp bằng tay
+
+[triggers]
+crons = ["15 0 * * *"]   # 00:15 UTC (07:15 giờ VN) mỗi ngày: tổng hợp ngày hôm trước
