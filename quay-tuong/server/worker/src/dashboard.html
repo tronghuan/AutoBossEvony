@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Thống kê Quay Tướng</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --border: #2e2e2e;
+    --grid: #2b2b2b;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;   /* người dùng hoạt động */
+    --series-2: #e76624;   /* người mới */
+    --good: #0aac23;
+    --critical: #dc3c3d;
+    --warning: #fbb315;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  button, input { font: inherit; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+  header h1 { font-size: 20px; margin: 0; margin-right: auto; }
+  .muted { color: var(--text-secondary); }
+  .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+  .seg button { background: none; border: 0; color: var(--text-secondary); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
+  .btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary);
+         padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .btn:hover { border-color: #555; }
+  .btn.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .lbl { color: var(--text-secondary); font-size: 12.5px; }
+  .tile .val { font-size: 28px; font-weight: 650; letter-spacing: -0.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .val.text { font-size: 20px; padding: 5px 0 3px; }
+  .tile .sub { color: var(--text-secondary); font-size: 12px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .card.wide { grid-column: 1 / -1; }
+  .card h2 { font-size: 15px; margin: 0 0 2px; }
+  .card .desc { color: var(--text-secondary); font-size: 12.5px; margin-bottom: 10px; }
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  svg text { fill: var(--text-secondary); font-size: 11px; }
+  .chart { position: relative; }
+  .tip { position: absolute; pointer-events: none; background: #2a2a2a; border: 1px solid #444; border-radius: 8px;
+         padding: 7px 10px; font-size: 12.5px; white-space: nowrap; display: none; z-index: 5; box-shadow: 0 4px 14px #0008; }
+  .tip b { font-variant-numeric: tabular-nums; }
+  .tip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .rank { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 5px 10px; align-items: center; }
+  .rank .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .rank .bar { grid-column: 1 / -1; height: 6px; background: var(--surface-2); border-radius: 3px; margin: -2px 0 4px; }
+  .rank .bar span { display: block; height: 100%; background: var(--series-1); border-radius: 3px; min-width: 2px; }
+  .rank .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .empty { color: var(--text-secondary); font-size: 13px; padding: 14px 0; }
+  .stat-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .stat-row:last-child { border-bottom: 0; }
+  .stat-row .v { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+  .badge.good { color: var(--good); } .badge.bad { color: var(--critical); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5px; margin-top: 8px; }
+  #login { max-width: 360px; margin: 14vh auto; background: var(--surface-1); border: 1px solid var(--border);
+           border-radius: 12px; padding: 24px; }
+  #login h1 { font-size: 20px; margin: 0 0 6px; }
+  #login input { width: 100%; padding: 10px 12px; margin: 14px 0 10px; border-radius: 8px; border: 1px solid #444;
+                 background: var(--surface-0); color: var(--text-primary); }
+  #login .err { color: var(--critical); min-height: 20px; font-size: 13px; }
+  .hidden { display: none !important; }
+  @media (max-width: 520px) {
+    .grid { grid-template-columns: 1fr; }
+    .tile .val { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<form id="login" class="hidden" autocomplete="off">
+  <h1>📊 Thống kê Quay Tướng</h1>
+  <div class="muted">Nhập ADMIN_TOKEN (mật khẩu quản trị bạn đã đặt cho Worker).</div>
+  <input id="pw" type="password" placeholder="ADMIN_TOKEN" autocomplete="current-password" required>
+  <div class="err" id="loginErr"></div>
+  <button class="btn primary" type="submit" style="width:100%">Đăng nhập</button>
+  <p class="muted" style="font-size:12px;margin:12px 0 0">Mật khẩu chỉ lưu trong trình duyệt này.</p>
+</form>
+
+<div class="wrap hidden" id="app">
+  <header>
+    <h1>📊 Thống kê Quay Tướng</h1>
+    <div class="seg" id="period" role="group" aria-label="Khoảng thời gian">
+      <button data-d="1">Hôm nay</button><button data-d="7">7 ngày</button>
+      <button data-d="30">30 ngày</button><button data-d="90">90 ngày</button>
+    </div>
+    <button class="btn" id="reload" title="Tải lại">⟳ Tải lại</button>
+    <span class="muted" id="updated"></span>
+    <button class="btn" id="logout">Đăng xuất</button>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid">
+    <div class="card wide">
+      <h2>Người dùng theo ngày</h2>
+      <div class="desc">Số máy mở app mỗi ngày (giờ Việt Nam). Mỗi máy chỉ đếm 1 lần/ngày.</div>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Người dùng hoạt động</span>
+        <span><i style="background:var(--series-2)"></i>Người mới</span></div>
+      <div class="chart" id="lineChart"></div>
+      <details><summary>Xem dạng bảng</summary><div class="scroll" id="dailyTable"></div></details>
+    </div>
+    <div class="card wide">
+      <h2>Giờ cao điểm</h2>
+      <div class="desc">Số lần mở app + bắt đầu chạy bot theo giờ trong ngày (giờ Việt Nam).</div>
+      <div class="chart" id="hourChart"></div>
+    </div>
+    <div class="card"><h2>Tướng tuyển được</h2><div class="desc">Số lần tuyển thành công</div><div id="r_recruited"></div></div>
+    <div class="card"><h2>Tướng được săn</h2><div class="desc">Số người đặt tướng này làm mục tiêu</div><div id="r_targets"></div></div>
+    <div class="card"><h2>Lý do dừng bot</h2><div class="desc">Số lượt chạy kết thúc theo lý do</div><div id="r_stops"></div></div>
+    <div class="card"><h2>Historic gặp nhiều nhất</h2><div class="desc">Số lần gặp khi làm mới</div><div id="r_historic"></div></div>
+    <div class="card"><h2>Cập nhật app</h2><div class="desc">Kết quả tự cập nhật</div><div id="updates"></div></div>
+    <div class="card"><h2>Tương tác</h2><div class="desc">Popup, quảng cáo, ủng hộ, đồng ý thống kê</div><div id="engage"></div></div>
+    <div class="card"><h2>Màn hình</h2><div class="desc">Độ phân giải · tỉ lệ Windows (số máy)</div><div id="r_monitors"></div></div>
+    <div class="card"><h2>Tỉ lệ giao diện game</h2><div class="desc">Do app tự đo khi chạy (số lượt chạy)</div><div id="r_scale"></div></div>
+    <div class="card"><h2>Windows</h2><div class="desc">Số máy</div><div id="r_windows"></div></div>
+    <div class="card"><h2>Phiên bản app</h2><div class="desc">Số máy</div><div id="r_versions"></div></div>
+    <div class="card"><h2>Quốc gia</h2><div class="desc">Số máy (Cloudflare suy ra, không lưu IP)</div><div id="r_countries"></div></div>
+    <div class="card"><h2>Ngôn ngữ app</h2><div class="desc">Số máy</div><div id="r_language"></div></div>
+    <div class="card wide">
+      <h2>Hoạt động gần đây</h2><div class="desc">40 sự kiện mới nhất (ẩn danh; "Máy" là 6 ký tự đầu của mã máy ngẫu nhiên)</div>
+      <div class="scroll" id="recent"></div>
+    </div>
+  </section>
+  <p class="muted" style="font-size:12px;margin-top:16px">Chỉ đếm người đã bấm "Đồng ý" gửi thống kê. App gửi dữ liệu 5 phút/lần hoặc khi đóng app. Tự làm mới mỗi phút.</p>
+</div>
+
+<script>
+"use strict";
+const KEY = "qt_admin_token";
+const $ = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat("vi-VN");
+const fmt = (n) => nf.format(Math.round(n || 0));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let days = Number(localStorage.getItem("qt_days")) || 7;
+let timer = null;
+let regionNames = null;
+try { regionNames = new Intl.DisplayNames(["vi"], { type: "region" }); } catch (e) {}
+
+const EVENT_VI = {
+  app_open: "Mở app", app_close: "Đóng app", run_start: "Bắt đầu chạy", run_end: "Dừng chạy",
+  historic: "Gặp Historic", recruited: "Tuyển được", found: "Gặp tướng (tuyển tay)", consent: "Trả lời thống kê",
+  language: "Đổi ngôn ngữ", feature: "Dùng tính năng", popup_view: "Xem popup", popup_click: "Bấm popup",
+  ad_view: "Xem quảng cáo", ad_click: "Bấm quảng cáo", donate_copy: "Chép thông tin ủng hộ", donate_click: "Bấm ủng hộ",
+  update_click: "Bấm nút cập nhật", update_start: "Bắt đầu tự cập nhật", update_ok: "Cập nhật thành công",
+  update_failed: "Cập nhật thất bại", update_manual: "Tải bản mới thủ công",
+};
+const STOP_VI = {
+  stop_user: "Bấm Dừng", stop_key: "Nhấn phím dừng", stop_failsafe: "Chuột ở góc màn hình",
+  stop_no_game: "Không thấy cửa sổ game", stop_no_refresh: "Không thấy nút Làm mới", stop_ocr_empty: "Không đọc được tên tướng",
+  stop_no_buy: "Không thấy nút Buy", stop_buy_still: "Bấm Buy không được (thiếu vàng?)", stop_found_manual: "Gặp tướng, tự mua tắt",
+  stop_all_done: "Đã tuyển đủ 🎉", stop_no_targets: "Không còn tướng cần tuyển", stop_gem_limit: "Chạm giới hạn gem", stop_error: "Lỗi",
+};
+const UPD_VI = {
+  upd_err_not_frozen: "Chạy từ mã nguồn", upd_err_no_package: "Bản không hỗ trợ", upd_err_no_write: "Không có quyền ghi thư mục",
+  upd_err_disk: "Đầy ổ đĩa", upd_err_download: "Tải thất bại", upd_err_cancelled: "Huỷ", upd_err_checksum: "Sai mã kiểm tra",
+  upd_err_bad_package: "Gói hỏng", upd_err_old_running: "App cũ không đóng", upd_err_replace: "Không thay được file",
+  upd_err_selftest: "Kiểm tra sau cài không đạt", upd_err_start: "Bản mới không mở được", upd_err_version: "Sai phiên bản",
+};
+const FEATURE_VI = { check_screen: "Kiểm tra màn hình", add_template: "Thêm ảnh mẫu", telegram_test: "Thử Telegram" };
+
+// ------------------------------------------------------------------ đăng nhập
+function showLogin(msg) {
+  clearInterval(timer);
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("loginErr").textContent = msg || "";
+  $("pw").focus();
+}
+$("login").addEventListener("submit", (e) => {
+  e.preventDefault();
+  localStorage.setItem(KEY, $("pw").value.trim());
+  $("pw").value = "";
+  start();
+});
+$("logout").addEventListener("click", () => { localStorage.removeItem(KEY); showLogin(""); });
+$("reload").addEventListener("click", () => load());
+document.querySelectorAll("#period button").forEach((b) => b.addEventListener("click", () => {
+  days = Number(b.dataset.d); localStorage.setItem("qt_days", days); load();
+}));
+
+function start() {
+  if (!localStorage.getItem(KEY)) return showLogin("");
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  load();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
+}
+
+async function load() {
+  document.querySelectorAll("#period button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.d) === days)));
+  $("updated").textContent = "Đang tải…";
+  let r;
+  try {
+    r = await fetch(`/v1/admin/stats?days=${days}`, { headers: { Authorization: "Bearer " + localStorage.getItem(KEY) }, cache: "no-store" });
+  } catch (e) { $("updated").textContent = "Lỗi mạng — thử lại sau"; return; }
+  if (r.status === 401) { localStorage.removeItem(KEY); return showLogin("Sai mật khẩu."); }
+  if (!r.ok) { $("updated").textContent = "Lỗi máy chủ " + r.status; return; }
+  render(await r.json());
+  $("updated").textContent = "Cập nhật " + new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+// ------------------------------------------------------------------ vẽ
+function ago(ts) {
+  if (!ts) return "chưa có";
+  const s = Date.now() / 1000 - ts;
+  if (s < 90) return "vừa xong";
+  if (s < 3600) return Math.round(s / 60) + " phút trước";
+  if (s < 86400) return Math.round(s / 3600) + " giờ trước";
+  return Math.round(s / 86400) + " ngày trước";
+}
+const periodName = () => (days === 1 ? "hôm nay" : days + " ngày");
+
+function render(d) {
+  const k = d.kpi;
+  const tiles = [
+    ["Người dùng hôm nay", fmt(k.active_today), "máy mở app hôm nay"],
+    ["Người dùng 7 ngày", fmt(k.active_7d), ""],
+    ["Người dùng 30 ngày", fmt(k.active_30d), ""],
+    ["Người mới (" + periodName() + ")", fmt(k.new_period), "hôm nay: " + fmt(k.new_today)],
+    ["Tổng máy đã dùng", fmt(k.installs_all), "trong 180 ngày lưu trữ"],
+    ["Phiên mở app", fmt(k.sessions), "TB " + String(k.avg_use_minutes).replace(".", ",") + " phút/phiên"],
+    ["Lượt chạy bot", fmt(k.runs), fmt(k.run_minutes / 60) + " giờ chạy"],
+    ["Tướng tuyển được", fmt(k.recruited), fmt(k.historic) + " Historic gặp"],
+    ["Lần làm mới", fmt(k.refreshes), periodName()],
+    ["Gem đã tiêu (≈)", fmt(k.gems), periodName()],
+    ["Sự kiện mới nhất", ago(k.last_event), ""],
+  ];
+  $("kpis").innerHTML = tiles.map(([l, v, s]) =>
+    `<div class="tile"><div class="lbl">${esc(l)}</div><div class="val${/\d/.test(v) && !/[a-zà-ỹ]/i.test(v) ? "" : " text"}">${esc(v)}</div><div class="sub">${esc(s) || "&nbsp;"}</div></div>`).join("");
+
+  // chuỗi ngày đầy đủ (ngày trống = 0)
+  const newMap = Object.fromEntries(d.new_by_day.map((x) => [x.d, x.n]));
+  const actMap = Object.fromEntries(d.daily.map((x) => [x.d, x]));
+  const series = [];
+  for (let i = 0; i < d.days; i++) {
+    const day = new Date((d.since + 7 * 3600 + i * 86400) * 1000).toISOString().slice(0, 10);
+    const a = actMap[day] || {};
+    series.push({ day, active: a.active || 0, fresh: newMap[day] || 0, sessions: a.sessions || 0, runs: a.runs || 0, recruited: a.recruited || 0 });
+  }
+  lineChart($("lineChart"), series);
+  $("dailyTable").innerHTML = table(["Ngày", "Hoạt động", "Mới", "Phiên", "Lượt chạy", "Tuyển được"],
+    series.slice().reverse().map((x) => [dmy(x.day), x.active, x.fresh, x.sessions, x.runs, x.recruited]), [1, 2, 3, 4, 5]);
+
+  const hours = Array.from({ length: 24 }, (_, h) => (d.hours.find((x) => x.h === h) || {}).n || 0);
+  barChart($("hourChart"), hours);
+
+  rank("r_recruited", d.recruited);
+  rank("r_targets", d.targets);
+  rank("r_stops", d.stops.map(([k2, n]) => [STOP_VI[k2] || k2, n]));
+  rank("r_historic", d.historic);
+  rank("r_monitors", d.monitors);
+  rank("r_scale", d.scale);
+  rank("r_windows", d.windows);
+  rank("r_versions", d.versions.map(([k2, n]) => ["v" + k2, n]));
+  rank("r_countries", d.countries.map(([k2, n]) => [country(k2), n]));
+  rank("r_language", d.language.map(([k2, n]) => [k2 === "vi" ? "Tiếng Việt" : k2 === "en" ? "English" : k2, n]));
+
+  const u = d.updates;
+  $("updates").innerHTML =
+    row(`<span class="badge good">✔ Thành công</span>`, u.update_ok) +
+    row(`<span class="badge bad">✖ Thất bại</span>`, u.update_failed) +
+    row("Bấm nút “Có bản mới”", u.update_click) + row("Bắt đầu tự cập nhật", u.update_start) +
+    row("Chọn tải thủ công", u.update_manual) +
+    (d.update_fail.length ? `<div class="desc" style="margin:10px 0 4px">Lý do thất bại</div>` +
+      rankHtml(d.update_fail.map(([k2, n]) => [UPD_VI[k2] || k2, n])) : "");
+
+  const g = {};
+  d.engage.forEach(([key, n]) => { const [t, id] = key.split("|"); (g[t] = g[t] || []).push([id, n]); });
+  const sum = (t) => (g[t] || []).reduce((a, x) => a + x[1], 0);
+  const c = d.consent;
+  $("engage").innerHTML =
+    row("Popup: xem / bấm", fmt(sum("popup_view")) + " / " + fmt(sum("popup_click"))) +
+    row("Quảng cáo: xem / bấm", fmt(sum("ad_view")) + " / " + fmt(sum("ad_click"))) +
+    row("Ủng hộ: chép thông tin / bấm", fmt(sum("donate_copy")) + " / " + fmt(sum("donate_click"))) +
+    row("Đồng ý thống kê: có / không", fmt(c.yes) + " / " + fmt(c.no)) +
+    (g.feature ? `<div class="desc" style="margin:10px 0 4px">Tính năng hay dùng</div>` +
+      rankHtml(g.feature.map(([id, n]) => [FEATURE_VI[id] || id, n])) : "");
+
+  $("recent").innerHTML = d.recent.length ? table(["Thời gian", "Sự kiện", "Chi tiết", "Bản", "Nước", "Máy"],
+    d.recent.map((e) => [new Date(e.ts * 1000).toLocaleString("vi-VN", { hour12: false }), EVENT_VI[e.type] || e.type,
+      detail(e), e.v, e.c, e.who])) : `<div class="empty">Chưa có dữ liệu.</div>`;
+}
+
+function detail(e) {
+  const x = e.data || {};
+  switch (e.type) {
+    case "recruited": return `${x.name} (${x.count}/${x.need})`;
+    case "historic": return `${x.name} — ${x.action === "skip" ? "bỏ qua" : x.action || ""}`;
+    case "found": return x.name;
+    case "run_end": return `${STOP_VI[x.reason] || x.reason} · ${fmt(x.refreshes)} lần làm mới · ${Math.round((x.duration_s || 0) / 60)} phút`;
+    case "run_start": return (x.targets || []).map((t) => `${t.name} ×${t.need}`).join(", ");
+    case "app_open": return (x.monitors || []).map((m) => `${m.w}×${m.h} ${m.scale}%`).join(" + ");
+    case "app_close": return Math.round((x.duration_s || 0) / 60) + " phút";
+    case "update_failed": return UPD_VI[x.reason] || x.reason;
+    case "consent": return x.value ? "Đồng ý" : "Từ chối";
+    case "feature": return FEATURE_VI[x.name] || x.name;
+    case "donate_copy": case "donate_click": return x.kind;
+    case "popup_view": case "popup_click": return x.popup;
+    case "ad_view": case "ad_click": return x.ad;
+    default: return "";
+  }
+}
+const country = (cc) => { if (!cc || cc === "(không rõ)") return "Không rõ"; try { return (regionNames && regionNames.of(cc)) || cc; } catch (e) { return cc; } };
+const dmy = (day) => day.slice(8, 10) + "/" + day.slice(5, 7);
+const row = (label, v) => `<div class="stat-row"><span>${label}</span><span class="v">${typeof v === "string" ? esc(v) : fmt(v)}</span></div>`;
+
+function rankHtml(items) {
+  if (!items.length) return `<div class="empty">Chưa có dữ liệu.</div>`;
+  const max = Math.max(...items.map((x) => x[1]), 1);
+  return `<div class="rank">` + items.map(([name, n]) =>
+    `<div class="name" title="${esc(name)}">${esc(name)}</div><div class="num">${fmt(n)}</div>
+     <div class="bar"><span style="width:${(n / max) * 100}%"></span></div>`).join("") + `</div>`;
+}
+const rank = (id, items) => { $(id).innerHTML = rankHtml(items); };
+
+function table(head, rows, numCols = []) {
+  return `<table><thead><tr>${head.map((h, i) => `<th class="${numCols.includes(i) ? "n" : ""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r) => `<tr>${r.map((c, i) => `<td class="${numCols.includes(i) ? "n" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("") +
+    `</tbody></table>`;
+}
+
+function niceMax(v, ticks) {        // đỉnh trục = bội số tròn của số vạch
+  const raw = Math.max(1, v) / ticks;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  let step = 10 * p;
+  for (const m of (p >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10])) if (m * p >= raw) { step = m * p; break; }
+  return Math.max(1, step) * ticks;
+}
+const NS = "http://www.w3.org/2000/svg";
+
+function lineChart(el, data) {
+  const W = el.clientWidth || 800, H = 240, L = 36, R = 110, T = 12, B = 26;
+  const pw = W - L - R, ph = H - T - B;
+  const max = niceMax(Math.max(...data.map((x) => Math.max(x.active, x.fresh))), 4);
+  const x = (i) => L + (data.length === 1 ? pw / 2 : (i * pw) / (data.length - 1));
+  const y = (v) => T + ph - (v / max) * ph;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Biểu đồ người dùng theo ngày">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = (max * i) / 4, yy = y(v);
+    s += `<line x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v)}</text>`;
+  }
+  const step = Math.max(1, Math.ceil(data.length / Math.floor(pw / 56)));
+  data.forEach((p, i) => {
+    const lastI = i === data.length - 1;
+    if ((i % step === 0 && data.length - 1 - i >= step / 2) || lastI)
+      s += `<text x="${x(i)}" y="${H - 6}" text-anchor="${lastI && data.length > 1 ? "end" : "middle"}">${dmy(p.day)}</text>`;
+  });
+  const path = (key) => data.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join("");
+  const last = data[data.length - 1];
+  const ends = [["active", "var(--series-1)", "Hoạt động"], ["fresh", "var(--series-2)", "Mới"]];
+  // nhãn cuối đường: tách nhau ít nhất 14px
+  // đặt 2 nhãn: cách nhau >= 15px, nằm trong vùng vẽ (không đè hàng ngày ở dưới)
+  const pts = [["active", y(last.active)], ["fresh", y(last.fresh)]].sort((a, b) => a[1] - b[1]);
+  const bottom = T + ph - 4;
+  pts[1][1] = Math.min(Math.max(pts[1][1], pts[0][1] + 15), bottom);
+  pts[0][1] = Math.min(pts[0][1], pts[1][1] - 15);
+  const ly = Object.fromEntries(pts);
+  ends.forEach(([key, col, name]) => {
+    s += `<path d="${path(key)}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (data.length <= 31) data.forEach((p, i) => { s += `<circle cx="${x(i)}" cy="${y(p[key])}" r="${data.length === 1 ? 4 : 2.5}" fill="${col}" stroke="var(--surface-1)" stroke-width="2"/>`; });
+    s += `<text x="${x(data.length - 1) + 8}" y="${ly[key] + 4}" style="fill:var(--text-primary)">${name} ${fmt(last[key])}</text>`;
+  });
+  s += `<line id="cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="#666" stroke-width="1" visibility="hidden"/>`;
+  s += `<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent" id="hit"/></svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const tip = el.querySelector(".tip"), cross = el.querySelector("#cross");
+  const move = (ev) => {
+    const r = el.getBoundingClientRect();
+    const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+    const i = Math.max(0, Math.min(data.length - 1, Math.round(data.length === 1 ? 0 : ((px - L) / pw) * (data.length - 1))));
+    const p = data[i];
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    tip.innerHTML = `<div class="muted">${dmy(p.day)}/${p.day.slice(0, 4)}</div>
+      <div><span class="sw" style="background:var(--series-1)"></span>Hoạt động <b>${fmt(p.active)}</b></div>
+      <div><span class="sw" style="background:var(--series-2)"></span>Mới <b>${fmt(p.fresh)}</b></div>
+      <div class="muted">Phiên ${fmt(p.sessions)} · Lượt chạy ${fmt(p.runs)} · Tuyển ${fmt(p.recruited)}</div>`;
+    tip.style.display = "block";
+    const tx = x(i) + 12 + tip.offsetWidth > W ? x(i) - tip.offsetWidth - 12 : x(i) + 12;
+    tip.style.left = tx + "px"; tip.style.top = T + "px";
+  };
+  const hit = el.querySelector("#hit");
+  hit.addEventListener("mousemove", move); hit.addEventListener("touchstart", move, { passive: true });
+  hit.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+}
+
+function barChart(el, vals) {
+  const W = el.clientWidth || 800, H = 180, L = 36, R = 8, T = 10, B = 24;
+  const pw = W - L - R, ph = H - T - B, n = vals.length;
+  const max = niceMax(Math.max(...vals), 2);
+  const bw = pw / n, gap = 2, y = (v) => T + ph - (v / max) * ph;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Biểu đồ giờ cao điểm">`;
+  for (let i = 0; i <= 2; i++) {
+    const v = (max * i) / 2, yy = y(v);
+    s += `<line x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v)}</text>`;
+  }
+  const peak = vals.indexOf(Math.max(...vals));
+  vals.forEach((v, h) => {
+    const x0 = L + h * bw + gap / 2, w = bw - gap, hh = Math.max(0, T + ph - y(v));
+    if (v > 0) {
+      const r = Math.min(4, w / 2, hh);
+      // đầu bo tròn 4px ở phía dữ liệu, chân vuông ở trục
+      s += `<path d="M${x0},${T + ph} V${T + ph - hh + r} Q${x0},${T + ph - hh} ${x0 + r},${T + ph - hh} H${x0 + w - r} Q${x0 + w},${T + ph - hh} ${x0 + w},${T + ph - hh + r} V${T + ph} Z" fill="var(--series-1)"/>`;
+    }
+    if (h % 3 === 0) s += `<text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${h}h</text>`;
+    s += `<rect x="${L + h * bw}" y="${T}" width="${bw}" height="${ph}" fill="transparent" data-h="${h}"/>`;
+  });
+  if (vals[peak] > 0) s += `<text x="${L + peak * bw + bw / 2}" y="${y(vals[peak]) - 4}" text-anchor="middle" style="fill:var(--text-primary)">${fmt(vals[peak])}</text>`;
+  s += `</svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const tip = el.querySelector(".tip");
+  el.querySelectorAll("rect[data-h]").forEach((r) => {
+    const show = () => {
+      const h = Number(r.dataset.h);
+      tip.innerHTML = `<div class="muted">${h}:00 – ${h}:59</div><div>Lượt mở app + chạy bot <b>${fmt(vals[h])}</b></div>`;
+      tip.style.display = "block";
+      const cx = L + h * bw + bw / 2;
+      tip.style.left = Math.min(W - tip.offsetWidth - 4, Math.max(0, cx - tip.offsetWidth / 2)) + "px";
+      tip.style.top = Math.max(0, y(vals[h]) - tip.offsetHeight - 8) + "px";
+    };
+    r.addEventListener("mouseenter", show); r.addEventListener("touchstart", show, { passive: true });
+    r.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  });
+}
+
+let rz;
+window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!$("app").classList.contains("hidden")) load(); }, 300); });
+start();
+</script>
+</body>
+</html>

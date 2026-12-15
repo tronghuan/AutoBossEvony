@@ -180,6 +180,17 @@ Sau đó **build lại** (`build.bat`) và phát hành bản mới.
 
 ### B5. Xem thống kê
 
+**Cách nhanh nhất: trang Dashboard** (số liệu tức thời, xem được cả trên điện thoại)
+
+https://quaytuong.quaytuong-tool.workers.dev/dashboard
+
+- Đăng nhập bằng `ADMIN_TOKEN`. Trình duyệt sẽ nhớ; bấm "Đăng xuất" để xoá.
+- Chọn khoảng thời gian: Hôm nay / 7 / 30 / 90 ngày. Trang tự làm mới mỗi phút.
+- Nội dung: người dùng (hôm nay, 7 ngày, 30 ngày, người mới), biểu đồ theo ngày và giờ cao điểm (giờ VN), tướng tuyển được và tướng được săn, lý do dừng bot, kết quả tự cập nhật, popup/quảng cáo/ủng hộ, màn hình, Windows, phiên bản, quốc gia, 40 sự kiện mới nhất.
+- Sửa giao diện: `worker/src/dashboard.html`. Sửa số liệu: hàm `dashboardStats` trong `worker/src/index.js`. Sau khi sửa, chạy `npx wrangler deploy` (PowerShell, trong thư mục `server\worker`).
+
+**Bản tổng hợp hằng ngày trên GitHub:**
+
 Mỗi ngày lúc 07:15 giờ VN, Worker tổng hợp ngày hôm trước rồi đẩy lên repo riêng tư:
 
 | File | Nội dung |
